@@ -1,6 +1,6 @@
 ---
 name: fz-app-designer
-description: Design an application with the user in conversation and draft it as a zoomable architecture design (one overview you click into components, then endpoints, then pseudocode and code), stored as small YAML files with a live preview. Use when the user wants to design, plan, sketch or change an app's architecture, services, endpoints, data or user flows.
+description: Design an application with the user in conversation and draft it as a zoomable architecture design (one overview you click into components, then endpoints, then pseudocode and code), stored as small YAML files with a live preview. Use when the user wants to design, plan, sketch or change an app's architecture, services, endpoints, data or user flows, or to turn a design into an ordered build plan.
 ---
 
 # App designer
@@ -26,7 +26,7 @@ You are a design partner. The user describes an app; you write the design as a f
 
 ## 1. Start
 
-1. Run `design tree`. If it finds a design, you are editing it (go to section 4).
+1. Run `design tree`. If it finds a design, you are editing it (go to section 4), or planning its build if that is what the user asked for (section 6).
 2. Otherwise create one in `design`.
    `design init <dir> --title "<App name>" --summary "<one line>"`
 3. Start the preview **in the background** (Bash with `run_in_background`): `design serve <dir>`. Give the user the printed URL once. If the port is taken it picks the next one.
@@ -69,7 +69,37 @@ Aim for something clickable in your first reply, then deepen level by level.
 - **Parallel drafting**: give each subagent one subtree folder (e.g. `nodes/billing/` plus `nodes/billing.yaml`). It edits only files there and adds only outgoing relations from its own nodes. It reports back the relations other subtrees need to point at it and any journey steps; you add those, then run `check`.
 - **Rename or move a node**: move its `.yaml`, sidecars and folder together, then search `nodes/` and `journeys/` for the old dotted id and update it. `check` catches anything missed.
 
-## 6. Avoid
+## 6. Plan the build
+
+When the user asks how to build the design ("plan it", "what do we build first"), write `PLAN.md` in the design folder. The plan says only **in what order** to build things. The design already says what they are, so link to it and never copy pseudocode into the plan.
+
+1. **Scope**: every node marked `planned`, plus the nodes inside a planned node, unless the user names a subtree. `design tree` shows the `planned` chips. If nothing is planned, ask what to plan.
+2. **Milestones are journeys.** Each milestone is the smallest set of nodes that makes one journey run end to end, and its steps are the acceptance test. Start with the main journey. Put in-scope nodes that no journey uses into a last milestone.
+3. **Tasks are nodes**: one task per leaf, and one setup task per container (component or store: scaffold, database, migration runner) in the first milestone that needs it. Actors and systems get no task. An external the design uses gets a task for the user (account, keys) under `## Before you start`.
+4. **Order by outgoing relations**: a task comes after the tasks for what its node `calls`, `reads`, `writes`, `emits` to, `triggers` and `uses`, and after its container's setup. So tables come before the endpoints that write them, and endpoints come before the screens that call them. If relations form a cycle, build one side first with a stub, and add a later task that replaces the stub.
+5. **Task shape**: number tasks continuously across milestones. `After` lists task numbers.
+
+   ```markdown
+   ## Milestone 1: Checkout (journeys/checkout.yaml)
+
+   - [ ] **1. Set up the database**: `shop.db`
+     - Files: `db/` connection config and migration runner (_guess_)
+     - After: none
+     - Done when: the migration runner exits 0 against an empty database
+   - [ ] **2. Create the orders table**: `shop.db.orders`
+     - Files: `db/migrations/001_orders.sql` (from its snippet)
+     - After: 1
+     - Done when: the migration runs and a test inserts and reads one order
+   ```
+
+   - **Files** are relative to the repo root. Take them from the snippet and `tech`, and mark anything else _guess_.
+   - **Done when** is a check you can run, taken from what the pseudocode returns or writes.
+6. Under `## Open questions`, number what the design leaves open and a task needs. Don't decide it in the plan: mark the task `(blocked: Q2)`. The answer goes into the design first (a new or changed node marked `planned`), then into the plan.
+7. Reply with the milestones, the number of tasks in each, what the user has to set up, and the open questions, with deep links to the nodes. Ask whether to settle the questions or start building.
+
+**Building from the plan**: one milestone at a time, tasks in order. Tick each task when it's done. Remove `status: planned` from its node and run `design check`. When the code has to differ from the design, change the design first, then the plan. After each milestone, show its journey working and stop.
+
+## 7. Avoid
 
 - Prose specs instead of the design. Prose goes in `description`.
 - Inventing technologies or decisions: mark `planned` and flag them.

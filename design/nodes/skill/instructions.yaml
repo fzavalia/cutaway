@@ -1,5 +1,5 @@
 kind: component
 title: Instructions
 summary: SKILL.md playbook and the SCHEMA.md file format
-description: How to be a design partner — ask few questions, draft one level at a time, run `check` before every reply, answer with deep links.
+description: How to be a design partner — ask few questions, draft one level at a time, run `check` before every reply, answer with deep links. Turn planned nodes into a `PLAN.md` of milestones (one per journey) and tasks ordered by relations.
 tech: Markdown

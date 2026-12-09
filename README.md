@@ -27,6 +27,8 @@ In Claude Code, in any project folder:
 
 Claude asks two or three questions and runs `init`. It starts the live preview and gives you its URL. It then drafts the overview and a key journey, and goes down one level at a time. Ask for changes in plain words, such as "add a refunds endpoint", "split the API into two services" or "show me the checkout journey". The preview follows each change.
 
+When the design is ready, ask "plan the build". Claude writes `design/PLAN.md`: one milestone per journey, with tasks ordered by the design's relations. Each task points at the node it builds and says how to check it's done. Claude then builds one milestone at a time on request, removing `planned` from each node as it is built.
+
 In the viewer:
 
 - click a card to zoom in; use the back button, the breadcrumbs or `Esc` to zoom out;
