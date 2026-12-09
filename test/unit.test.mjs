@@ -90,6 +90,67 @@ test('id defined inline and as a file', () => {
   has(errorsOf(dir), 'nodes/api/db/orders.yaml', 'api.db.orders is already defined in nodes/api/db.yaml')
 })
 
+test('inline children load as nodes: nested, ordered, and reachable by relations', () => {
+  const dir = fixture()
+  rmSync(join(dir, 'nodes/api/db'), { recursive: true })
+  edit(
+    dir,
+    'nodes/api/db.yaml',
+    s =>
+      s +
+      'order: [ orders, carts ]\n' +
+      'children:\n' +
+      '  - { id: carts, kind: table, title: carts, summary: Open carts }\n' +
+      '  - id: orders\n' +
+      '    kind: table\n' +
+      '    title: orders\n' +
+      '    summary: Orders\n' +
+      '    children:\n' +
+      '      - { id: lines, kind: table, title: lines, summary: Order lines }\n',
+  )
+  edit(
+    dir,
+    'nodes/api/createOrder.yaml',
+    s => s + '  - { to: api.db.carts, kind: reads }\n  - { to: api.db.orders.lines, kind: writes }\n',
+  )
+  assert.deepEqual(errorsOf(dir), [])
+  const db = load(dir)
+    .design.nodes.find(n => n.id === 'api')
+    .children.find(n => n.id === 'db')
+  assert.equal(db.ordered, true)
+  assert.deepEqual(
+    db.children.map(c => c.id),
+    ['orders', 'carts'],
+  )
+  assert.deepEqual(
+    db.children[0].children.map(c => [c.id, c.kind]),
+    [['lines', 'table']],
+  )
+})
+
+test("an inline child's order is checked and named by its position", () => {
+  const dir = fixture()
+  edit(
+    dir,
+    'nodes/api/db/orders.yaml',
+    s =>
+      s +
+      'children:\n' +
+      '  - id: lines\n' +
+      '    kind: table\n' +
+      '    title: lines\n' +
+      '    summary: Order lines\n' +
+      '    order: [ tax ]\n' +
+      '    children:\n' +
+      '      - { id: taxes, kind: table, title: taxes, summary: Tax rows }\n',
+  )
+  has(
+    errorsOf(dir),
+    'nodes/api/db/orders.yaml',
+    'children[0] (lines) order lists "tax", which is not a child (have: taxes)',
+  )
+})
+
 test('inline code plus a sidecar', () => {
   const dir = fixture()
   edit(dir, 'nodes/api/createOrder.yaml', s => s + 'code:\n  pseudo: x\n')

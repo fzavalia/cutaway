@@ -7465,14 +7465,24 @@ function makeCtx(root) {
         errors.push(`${file}: ${tag}children[${i}] needs an id`);
         continue;
       }
-      const k = node(c, c.id, fullId, file, `${tag}children[${i}] (${c.id})`);
-      if (k) kids.push(k);
+      const where2 = `${tag}children[${i}] (${c.id})`;
+      const k = node(c, c.id, fullId, file, where2);
+      if (k) kids.push(normalized(k, file, `${where2} order`, errors));
     }
     if (raw.children !== void 0 && !Array.isArray(raw.children))
       errors.push(`${file}: ${tag}children must be a list`);
     return { out, kids, order: raw.order };
   };
   return { errors, loc, relations, rel, readYaml, unknownKeys, node };
+}
+function normalized({ out, kids, order }, file, key, errors, more = []) {
+  const ordered = applyOrder([...kids, ...more], order, file, key, errors);
+  return {
+    ...out,
+    ...ordered.length && { children: ordered },
+    // the viewer keeps a pinned order instead of arranging the cards by their wires
+    ...order !== void 0 && { ordered: true }
+  };
 }
 function applyOrder(kids, order, file, key, errors, what = "child") {
   if (order === void 0) return kids;
@@ -7574,14 +7584,7 @@ function loadDir(root) {
         fileKids = readFolder(sub, fullId);
         used.add(id);
       }
-      const all = [...n.kids, ...fileKids];
-      const ordered = applyOrder(all, n.order, file, "order", ctx.errors);
-      kids.push({
-        ...n.out,
-        ...ordered.length && { children: ordered },
-        // the viewer keeps a pinned order instead of arranging the cards by their wires
-        ...n.order !== void 0 && { ordered: true }
-      });
+      kids.push(normalized(n, file, "order", ctx.errors, fileKids));
     }
     for (const e of entries) {
       if (used.has(e)) continue;

@@ -103,14 +103,26 @@ function makeCtx(root) {
         errors.push(`${file}: ${tag}children[${i}] needs an id`)
         continue
       }
-      const k = node(c, c.id, fullId, file, `${tag}children[${i}] (${c.id})`)
-      if (k) kids.push(k)
+      const where = `${tag}children[${i}] (${c.id})`
+      const k = node(c, c.id, fullId, file, where)
+      if (k) kids.push(normalized(k, file, `${where} order`, errors))
     }
     if (raw.children !== undefined && !Array.isArray(raw.children))
       errors.push(`${file}: ${tag}children must be a list`)
     return { out, kids, order: raw.order }
   }
   return { errors, loc, relations, rel, readYaml, unknownKeys, node }
+}
+
+// node() result + any extra children (from a folder) → the node object the validator and viewer use.
+function normalized({ out, kids, order }, file, key, errors, more = []) {
+  const ordered = applyOrder([...kids, ...more], order, file, key, errors)
+  return {
+    ...out,
+    ...(ordered.length && { children: ordered }),
+    // the viewer keeps a pinned order instead of arranging the cards by their wires
+    ...(order !== undefined && { ordered: true }),
+  }
 }
 
 // Put children in `order` (listed first, in that order), then the rest in their default order.
@@ -231,14 +243,7 @@ function loadDir(root) {
         fileKids = readFolder(sub, fullId)
         used.add(id)
       }
-      const all = [...n.kids, ...fileKids]
-      const ordered = applyOrder(all, n.order, file, 'order', ctx.errors)
-      kids.push({
-        ...n.out,
-        ...(ordered.length && { children: ordered }),
-        // the viewer keeps a pinned order instead of arranging the cards by their wires
-        ...(n.order !== undefined && { ordered: true }),
-      })
+      kids.push(normalized(n, file, 'order', ctx.errors, fileKids))
     }
     for (const e of entries) {
       if (used.has(e)) continue
