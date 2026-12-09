@@ -7576,7 +7576,12 @@ function loadDir(root) {
       }
       const all = [...n.kids, ...fileKids];
       const ordered = applyOrder(all, n.order, file, "order", ctx.errors);
-      kids.push({ ...n.out, ...ordered.length && { children: ordered } });
+      kids.push({
+        ...n.out,
+        ...ordered.length && { children: ordered },
+        // the viewer keeps a pinned order instead of arranging the cards by their wires
+        ...n.order !== void 0 && { ordered: true }
+      });
     }
     for (const e of entries) {
       if (used.has(e)) continue;
@@ -7612,7 +7617,14 @@ function loadDir(root) {
     journeys.push(journey(raw, id, file, "", ctx));
   }
   journeys = applyOrder(journeys, app.journeyOrder, "app.yaml", "journeyOrder", ctx.errors, "journey");
-  const design = { title: app.title, summary: app.summary, nodes: tops, relations: ctx.relations, journeys };
+  const design = {
+    title: app.title,
+    summary: app.summary,
+    ...app.order !== void 0 && { ordered: true },
+    nodes: tops,
+    relations: ctx.relations,
+    journeys
+  };
   return { design, loc: ctx.loc, errors: ctx.errors };
 }
 
@@ -7836,7 +7848,7 @@ function writeSharded(design, outDir) {
   }
   const app = { title: design.title, summary: design.summary };
   const tops = (design.nodes ?? []).map((n) => n.id);
-  if (differs(tops)) app.order = tops;
+  if (design.ordered || differs(tops)) app.order = tops;
   const jids = (design.journeys ?? []).map((j) => j.id);
   if (differs(jids)) app.journeyOrder = jids;
   write("app.yaml", toYaml(app));
@@ -7847,7 +7859,7 @@ function writeSharded(design, outDir) {
     const o = {};
     for (const k of ["kind", "title", "summary", "tech", "status", "description"]) if (n[k] !== void 0) o[k] = n[k];
     const kids = (n.children ?? []).map((c) => c.id);
-    if (differs(kids)) o.order = kids;
+    if (n.ordered || differs(kids)) o.order = kids;
     if (outgoing.has(fullId)) o.relations = outgoing.get(fullId);
     write(base + ".yaml", toYaml(o));
     if (n.code?.pseudo) write(base + ".pseudo", n.code.pseudo);

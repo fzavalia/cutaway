@@ -1,7 +1,8 @@
 // Loads a design from a sharded directory (design/app.yaml + nodes/ + journeys/).
 // Returns { design, loc, errors }:
 //   design: the normalized object the validator and the viewer use
-//           { title, summary, nodes: [tree], relations: [{from,to,kind,label}], journeys: [...] }
+//           { title, summary, ordered?, nodes: [tree], relations: [{from,to,kind,label}], journeys: [...] }
+//           (ordered: true on the design or a node when its `order` pins the children's layout)
 //   loc:    where each thing was written, so errors can name the file
 //           { nodes: Map(fullId → file), relations: [{ file, where }], journeys: Map(id → file), app: file }
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs'
@@ -232,7 +233,12 @@ function loadDir(root) {
       }
       const all = [...n.kids, ...fileKids]
       const ordered = applyOrder(all, n.order, file, 'order', ctx.errors)
-      kids.push({ ...n.out, ...(ordered.length && { children: ordered }) })
+      kids.push({
+        ...n.out,
+        ...(ordered.length && { children: ordered }),
+        // the viewer keeps a pinned order instead of arranging the cards by their wires
+        ...(n.order !== undefined && { ordered: true }),
+      })
     }
     for (const e of entries) {
       if (used.has(e)) continue
@@ -273,6 +279,13 @@ function loadDir(root) {
     journeys.push(journey(raw, id, file, '', ctx))
   }
   journeys = applyOrder(journeys, app.journeyOrder, 'app.yaml', 'journeyOrder', ctx.errors, 'journey')
-  const design = { title: app.title, summary: app.summary, nodes: tops, relations: ctx.relations, journeys }
+  const design = {
+    title: app.title,
+    summary: app.summary,
+    ...(app.order !== undefined && { ordered: true }),
+    nodes: tops,
+    relations: ctx.relations,
+    journeys,
+  }
   return { design, loc: ctx.loc, errors: ctx.errors }
 }

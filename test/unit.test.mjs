@@ -114,6 +114,19 @@ test('order entry that is not a child', () => {
   has(errorsOf(dir), 'nodes/api.yaml', 'order lists "createOrders"')
 })
 
+test('order pins the layout: ordered flag on the node and the design', () => {
+  const dir = fixture()
+  assert.equal(load(dir).design.nodes.find(n => n.id === 'api').ordered, undefined)
+  edit(dir, 'nodes/api.yaml', s => s + 'order: [ db, createOrder ]\n')
+  const d = load(dir).design
+  assert.equal(d.ordered, true) // the fixture's app.yaml lists [user, api]
+  assert.equal(d.nodes.find(n => n.id === 'api').ordered, true)
+  // a pinned order survives a round trip even when it is alphabetical
+  const out = join(tmp(), 'design')
+  writeSharded(d, out)
+  assert.equal(load(out).design.ordered, true)
+})
+
 test('unknown key, stray file, folder without yaml, sidecar without yaml', () => {
   const dir = fixture()
   edit(dir, 'nodes/user.yaml', s => s.replace('summary:', 'sumary:'))

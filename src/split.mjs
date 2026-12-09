@@ -36,7 +36,7 @@ export function writeSharded(design, outDir) {
 
   const app = { title: design.title, summary: design.summary }
   const tops = (design.nodes ?? []).map(n => n.id)
-  if (differs(tops)) app.order = tops
+  if (design.ordered || differs(tops)) app.order = tops
   const jids = (design.journeys ?? []).map(j => j.id)
   if (differs(jids)) app.journeyOrder = jids
   write('app.yaml', toYaml(app))
@@ -48,7 +48,7 @@ export function writeSharded(design, outDir) {
     const o = {}
     for (const k of ['kind', 'title', 'summary', 'tech', 'status', 'description']) if (n[k] !== undefined) o[k] = n[k]
     const kids = (n.children ?? []).map(c => c.id)
-    if (differs(kids)) o.order = kids
+    if (n.ordered || differs(kids)) o.order = kids
     if (outgoing.has(fullId)) o.relations = outgoing.get(fullId)
     write(base + '.yaml', toYaml(o))
     if (n.code?.pseudo) write(base + '.pseudo', n.code.pseudo)
