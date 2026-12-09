@@ -1,0 +1,18 @@
+{
+  "name": "fz-app-designer",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "bundle": "node scripts/bundle.mjs",
+    "test": "npm run bundle && node --test test/unit.test.mjs",
+    "test:install": "bash test/install.test.sh",
+    "test:all": "npm test && npm run test:install"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "yaml": "^2.6.0"
+  }
+}

@@ -1,0 +1,46 @@
+// Inlines a validated design into viewer.html → one self-contained HTML file.
+import { readFileSync, existsSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { load } from './load.mjs'
+import { validate } from './validate.mjs'
+
+const here = dirname(fileURLToPath(import.meta.url))
+// Bundled: viewer.html sits next to design.mjs (skill/bin). From source: ../skill/bin.
+const VIEWER = [join(here, 'viewer.html'), join(here, '../skill/bin/viewer.html')].find(p => existsSync(p))
+
+export const DESIGN_MARKER = '/*__DESIGN__*/null'
+export const LIVE_MARKER = '/*__LIVE__*/'
+export const LIVE_SCRIPT = "new EventSource('/__events').addEventListener('reload', () => location.reload());"
+
+// load + validate in one step: { design, errors, warnings, stats, loc }
+export function check(input) {
+  const l = load(input)
+  if (!l.design) return { ...l, warnings: [], stats: null }
+  const v = validate(l.design, l.loc)
+  return { ...l, errors: [...l.errors, ...v.errors], warnings: v.warnings, stats: v.stats }
+}
+
+export function renderHtml(design, { live = false } = {}) {
+  if (!VIEWER) throw new Error('viewer.html not found next to the CLI')
+  const template = readFileSync(VIEWER, 'utf8')
+  for (const m of [DESIGN_MARKER, LIVE_MARKER]) if (!template.includes(m)) throw new Error(`viewer.html is missing ${m}`)
+  // Escape "</" so code snippets can never close the <script> tag.
+  const json = JSON.stringify(design).replace(/<\//g, '<\\/')
+  return template.replace(DESIGN_MARKER, () => json).replace(LIVE_MARKER, () => (live ? LIVE_SCRIPT : ''))
+}
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+export function errorHtml(errors, warnings, { live = false } = {}) {
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Design has problems</title><style>
+body{margin:0;background:#0b1433;color:#eef1ff;font:16px/1.5 system-ui,sans-serif;padding:32px max(4vw,16px)}
+h1{font-size:26px;margin:0 0 6px}p{color:#a9b3dc;margin:0 0 20px}
+li{font:14px/1.5 ui-monospace,monospace;margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.e li::marker{color:#e8452c}.w{color:#f7e463}</style></head><body>
+<h1>${errors.length} problem${errors.length === 1 ? '' : 's'} in the design</h1>
+<p>Fix these and the page reloads by itself.</p>
+<ul class="e">${errors.map(e => `<li>${esc(e)}</li>`).join('')}</ul>
+${warnings.length ? `<h2 class="w">Warnings</h2><ul>${warnings.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}
+${live ? `<script>${LIVE_SCRIPT}</script>` : ''}</body></html>`
+}
