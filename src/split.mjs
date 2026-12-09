@@ -3,9 +3,9 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve, relative, isAbsolute, sep } from 'node:path'
 import { Document } from 'yaml'
 
-export const toYaml = (obj, flowKeys = ['relations', 'steps', 'order', 'journeyOrder']) => {
+const toYaml = obj => {
   const doc = new Document(obj)
-  for (const k of flowKeys) {
+  for (const k of ['relations', 'steps', 'order', 'journeyOrder']) {
     const seq = doc.get(k, true)
     if (!seq?.items) continue
     if (k === 'order' || k === 'journeyOrder') seq.flow = true

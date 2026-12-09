@@ -7366,17 +7366,17 @@ var require_dist = __commonJS({
 
 // src/cli.mjs
 import { existsSync as existsSync3, mkdirSync as mkdirSync3, readdirSync as readdirSync2, writeFileSync as writeFileSync3 } from "node:fs";
-import { join as join4, resolve as resolve3, dirname as dirname4, relative as relative3 } from "node:path";
+import { join as join4, resolve as resolve3, dirname as dirname3, relative as relative3 } from "node:path";
 
 // src/build.mjs
 import { readFileSync as readFileSync2, existsSync as existsSync2 } from "node:fs";
-import { dirname as dirname2, join as join2 } from "node:path";
+import { dirname, join as join2 } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // src/load.mjs
 var import_yaml = __toESM(require_dist(), 1);
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
-import { join, relative, basename, dirname, resolve } from "node:path";
+import { join, relative, basename, resolve } from "node:path";
 var NODE_KEYS = [
   "id",
   "kind",
@@ -7412,8 +7412,8 @@ var isFile = (p) => {
 };
 function load(input) {
   const root = resolve(input);
-  if (!existsSync(root)) return { errors: [`${input}: not found`], design: null, loc: null, root };
-  return statSync(root).isDirectory() ? loadDir(root) : loadFile(root);
+  if (!existsSync(root)) return { errors: [`${input}: not found`], design: null, loc: null };
+  return loadDir(root);
 }
 function makeCtx(root) {
   const errors = [];
@@ -7491,61 +7491,6 @@ function applyOrder(kids, order, file, key, errors, what = "child") {
   }
   return [...[...seen].filter((id) => byId.has(id)).map((id) => byId.get(id)), ...kids.filter((k) => !seen.has(k.id))];
 }
-function loadFile(path) {
-  const ctx = makeCtx(dirname(path));
-  const file = ctx.rel(path);
-  const doc = ctx.readYaml(path);
-  if (!doc) return { errors: ctx.errors, design: null, loc: ctx.loc, root: path };
-  if (!isObj(doc))
-    return {
-      errors: [...ctx.errors, `${file}: must be a mapping with title, summary, nodes, relations, journeys`],
-      design: null,
-      loc: ctx.loc,
-      root: path
-    };
-  ctx.unknownKeys(doc, ["title", "summary", "nodes", "relations", "journeys"], file, "");
-  ctx.loc.app = file;
-  const list = (key) => {
-    if (doc[key] === void 0 || Array.isArray(doc[key])) return doc[key] ?? [];
-    ctx.errors.push(`${file}: ${key} must be a list`);
-    return [];
-  };
-  const build = (list2, parent, where) => (Array.isArray(list2) ? list2 : []).flatMap((raw, i) => {
-    if (!isObj(raw) || typeof raw.id !== "string") {
-      ctx.errors.push(`${file}: ${where}[${i}] needs an id`);
-      return [];
-    }
-    const n = ctx.node(
-      { ...raw, children: void 0 },
-      raw.id,
-      parent,
-      file,
-      `node ${parent ? parent + "." : ""}${raw.id}`
-    );
-    if (!n) return [];
-    const kids = build(raw.children, parent ? `${parent}.${raw.id}` : raw.id, `${where}[${i}].children`);
-    return [
-      {
-        ...n.out,
-        ...kids.length && { children: applyOrder(kids, raw.order, file, `node ${raw.id} order`, ctx.errors) }
-      }
-    ];
-  });
-  const nodes = build(list("nodes"), null, "nodes");
-  for (const [i, r] of list("relations").entries()) {
-    if (!isObj(r)) {
-      ctx.errors.push(`${file}: relations[${i}] must be a mapping`);
-      continue;
-    }
-    ctx.unknownKeys(r, ["from", ...REL_KEYS], file, `relations[${i}] `);
-    ctx.relations.push({ from: r.from, to: r.to, kind: r.kind, ...r.label !== void 0 && { label: r.label } });
-    ctx.loc.relations.push({ file, where: `relations[${i}]` });
-  }
-  const journeys = list("journeys").map((j, i) => journey(j, j?.id, file, `journeys[${i}] `, ctx));
-  for (const j of journeys) if (j.id) ctx.loc.journeys.set(j.id, file);
-  const design = { title: doc.title, summary: doc.summary, nodes, relations: ctx.relations, journeys };
-  return { design, loc: ctx.loc, errors: ctx.errors, root: path };
-}
 function journey(raw, id, file, tag, ctx) {
   if (!isObj(raw)) {
     ctx.errors.push(`${file}: ${tag}must be a mapping`);
@@ -7570,8 +7515,7 @@ function loadDir(root) {
         `${relative(process.cwd(), root) || "."}: no app.yaml (is this a design folder? run "init" to create one)`
       ],
       design: null,
-      loc: ctx.loc,
-      root
+      loc: ctx.loc
     };
   const app = ctx.readYaml(appPath) ?? {};
   ctx.unknownKeys(app, APP_KEYS, "app.yaml", "");
@@ -7669,7 +7613,7 @@ function loadDir(root) {
   }
   journeys = applyOrder(journeys, app.journeyOrder, "app.yaml", "journeyOrder", ctx.errors, "journey");
   const design = { title: app.title, summary: app.summary, nodes: tops, relations: ctx.relations, journeys };
-  return { design, loc: ctx.loc, errors: ctx.errors, root };
+  return { design, loc: ctx.loc, errors: ctx.errors };
 }
 
 // src/validate.mjs
@@ -7825,7 +7769,7 @@ function validate(design, loc) {
 }
 
 // src/build.mjs
-var here = dirname2(fileURLToPath(import.meta.url));
+var here = dirname(fileURLToPath(import.meta.url));
 var VIEWER = [join2(here, "viewer.html"), join2(here, "../skill/bin/viewer.html")].find((p) => existsSync2(p));
 var DESIGN_MARKER = "/*__DESIGN__*/ null";
 var LIVE_MARKER = "/*__LIVE__*/";
@@ -7863,9 +7807,9 @@ ${live ? `<script>${LIVE_SCRIPT}</script>` : ""}</body></html>`;
 var import_yaml2 = __toESM(require_dist(), 1);
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join as join3, resolve as resolve2, relative as relative2, isAbsolute, sep } from "node:path";
-var toYaml = (obj, flowKeys = ["relations", "steps", "order", "journeyOrder"]) => {
+var toYaml = (obj) => {
   const doc = new import_yaml2.Document(obj);
-  for (const k of flowKeys) {
+  for (const k of ["relations", "steps", "order", "journeyOrder"]) {
     const seq = doc.get(k, true);
     if (!seq?.items) continue;
     if (k === "order" || k === "journeyOrder") seq.flow = true;
@@ -7922,7 +7866,7 @@ function writeSharded(design, outDir) {
 // src/serve.mjs
 import { createServer } from "node:http";
 import { watch, writeFileSync as writeFileSync2, mkdirSync as mkdirSync2 } from "node:fs";
-import { dirname as dirname3, sep as sep2 } from "node:path";
+import { dirname as dirname2, sep as sep2 } from "node:path";
 function serve(input, { port = 4173, host = "127.0.0.1", out, log = console.log } = {}) {
   let page = "";
   const clients = /* @__PURE__ */ new Set();
@@ -7935,7 +7879,7 @@ function serve(input, { port = 4173, host = "127.0.0.1", out, log = console.log 
       } else {
         page = renderHtml(r.design, { live: true });
         if (out) {
-          mkdirSync2(dirname3(out), { recursive: true });
+          mkdirSync2(dirname2(out), { recursive: true });
           writeFileSync2(out, renderHtml(r.design));
         }
         log(
@@ -7964,9 +7908,8 @@ function serve(input, { port = 4173, host = "127.0.0.1", out, log = console.log 
     }
     res.writeHead(404).end("not found");
   });
-  const root = input.endsWith(".yaml") ? dirname3(input) : input;
   let timer = null;
-  const watcher = watch(root, { recursive: true }, (_e, name) => {
+  const watcher = watch(input, { recursive: true }, (_e, name) => {
     const rel = name ? String(name) : "";
     if (rel.split(sep2).some((p) => p.startsWith(".") && p.length > 1) || rel === "dist" || rel.startsWith("dist" + sep2))
       return;
@@ -7989,7 +7932,7 @@ function serve(input, { port = 4173, host = "127.0.0.1", out, log = console.log 
     for (const c of clients) c.end();
     server.close();
   };
-  return { ready, close, rebuild };
+  return { ready, close };
 }
 
 // src/cli.mjs
@@ -8001,10 +7944,8 @@ var HELP = `Usage: design.mjs <command> [design-dir] [options]
   serve [dir] [--port 4173]        live preview: rebuilds and reloads the page on every change
   tree  [dir] [--under id] [--depth n]   outline of the node tree with each node's file
   show  <id> [dir]                 one node (or journey): file, summary, relations, journeys
-  split <design.yaml> <dir>        convert a single-file design to the sharded folder layout
 
-[dir] defaults to ./design or . (whichever holds app.yaml).
-A path to a single design.yaml also works for check, build, serve, tree and show.`;
+[dir] defaults to ./design or . (whichever holds app.yaml).`;
 var argv = process.argv.slice(2);
 var cmd = argv.shift();
 var flags = {};
@@ -8027,7 +7968,7 @@ var findDir = (given) => {
   fail('No design folder found (looked for design/ and ./ with an app.yaml). Pass the folder, or run "init".');
 };
 var shown = (p) => relative3(process.cwd(), p) || ".";
-var defaultOut = (input) => join4(input.endsWith(".yaml") ? dirname4(input) : input, "dist", "index.html");
+var defaultOut = (input) => join4(input, "dist", "index.html");
 var report = (r, input) => {
   for (const w of r.warnings) console.error(`warning: ${w}`);
   if (r.errors.length)
@@ -8072,7 +8013,7 @@ var cmds = {
   build() {
     const input = findDir(pos[0]), r = loaded(input);
     const out = resolve3(flags.out ?? defaultOut(input));
-    mkdirSync3(dirname4(out), { recursive: true });
+    mkdirSync3(dirname3(out), { recursive: true });
     writeFileSync3(out, renderHtml(r.design));
     console.log(
       `\u2713 ${r.stats.nodes} nodes, ${r.stats.relations} relations, ${r.stats.journeys} journeys \u2192 ${shown(out)}`
@@ -8152,8 +8093,7 @@ actor: ${j.actor}` : ""}`);
     const { n, parent } = all.get(id);
     const file = l.loc.nodes.get(id);
     const base = file.replace(/\.yaml$/, "");
-    const root = input.endsWith(".yaml") ? dirname4(input) : input;
-    const side = existsSync3(join4(root, dirname4(file))) && !input.endsWith(".yaml") ? readdirSync2(join4(root, dirname4(file))).filter((f) => f.startsWith(base.split("/").pop() + ".") && !f.endsWith(".yaml")).map((f) => join4(dirname4(file), f)) : [];
+    const side = existsSync3(join4(input, dirname3(file))) ? readdirSync2(join4(input, dirname3(file))).filter((f) => f.startsWith(base.split("/").pop() + ".") && !f.endsWith(".yaml")).map((f) => join4(dirname3(file), f)) : [];
     console.log(`${id}  [${n.kind}${n.status ? ", " + n.status : ""}] ${n.title}`);
     console.log(`file: ${file}${side.length ? `
 code: ${side.join(", ")}` : n.code ? "\ncode: inline" : ""}`);
@@ -8180,18 +8120,6 @@ ${inn.map((r) => fmt(r, "\u2190 " + r.from + (r.to !== id ? ` (into ${r.to})` : 
       });
     if (js.length) console.log(`journeys:
 ${js.join("\n")}`);
-  },
-  split() {
-    const [src, dir] = pos;
-    if (!src || !dir) fail("usage: split <design.yaml> <dir>");
-    if (existsSync3(dir) && readdirSync2(dir).length) fail(`${dir} is not empty`);
-    const l = check(src);
-    if (!l.design || l.errors.length) fail(`\u2717 fix ${src} first:
-  - ${l.errors.join("\n  - ")}`);
-    const files = writeSharded(l.design, dir);
-    console.log(`\u2713 wrote ${files.length} files to ${dir}/`);
-    const r = check(dir);
-    report(r, dir);
   }
 };
 if (!cmd || cmd === "help" || cmd === "--help" || cmd === "-h") console.log(HELP);

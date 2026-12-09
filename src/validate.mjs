@@ -1,5 +1,5 @@
 // Validates a normalized design (see load.mjs). Errors and warnings name the file they come from.
-export const KINDS = [
+const KINDS = [
   'actor',
   'system',
   'component',
@@ -13,10 +13,10 @@ export const KINDS = [
   'template',
   'external',
 ]
-export const REL_KINDS = ['calls', 'reads', 'writes', 'emits', 'triggers', 'uses', 'interacts']
-export const NEEDS_CODE = ['endpoint', 'workflow', 'ui', 'template']
-export const MAX_CHILDREN = 12
-export const MAX_STEPS = 9
+const REL_KINDS = ['calls', 'reads', 'writes', 'emits', 'triggers', 'uses', 'interacts']
+const NEEDS_CODE = ['endpoint', 'workflow', 'ui', 'template']
+const MAX_CHILDREN = 12
+const MAX_STEPS = 9
 
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v)
 

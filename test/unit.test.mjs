@@ -161,23 +161,6 @@ test('YAML syntax error names the file', () => {
   has(errorsOf(dir), 'nodes/user.yaml', 'YAML error')
 })
 
-test('single file: relations, journeys or nodes that are not lists are errors, not crashes', () => {
-  const dir = tmp(),
-    f = join(dir, 'design.yaml')
-  for (const [key, val] of [
-    ['relations', '{}'],
-    ['relations', 'foo'],
-    ['journeys', '{}'],
-    ['nodes', 'x'],
-  ]) {
-    const nodes = key === 'nodes' ? '' : 'nodes: [ { id: a, kind: actor, title: A, summary: A } ]\n'
-    writeFileSync(f, `title: T\nsummary: S\n${nodes}${key}: ${val}\n`)
-    has(load(f).errors, 'design.yaml', `${key} must be a list`)
-  }
-  writeFileSync(f, '- just\n- a list\n')
-  has(load(f).errors, 'design.yaml', 'must be a mapping')
-})
-
 test('a folder named like a code sidecar is reported, not read', () => {
   const dir = fixture()
   mkdirSync(join(dir, 'nodes/user.pseudo'))
@@ -188,41 +171,8 @@ test('a folder named like a code sidecar is reported, not read', () => {
   assert.equal(errors.length, 2, errors.join('\n'))
 })
 
-// ── split ──────────────────────────────────────────────────────────────────
-const cli = (...a) => spawnSync(process.execPath, [join(repo, 'src/cli.mjs'), ...a], { encoding: 'utf8' })
-const singleWith = node => {
-  const dir = tmp(),
-    f = join(dir, 'design.yaml')
-  writeFileSync(
-    f,
-    `title: T\nsummary: S\nnodes:\n  - { id: user, kind: actor, title: U, summary: U }\n  - ${node}\nrelations: [ { from: user, to: b, kind: calls } ]\n`,
-  )
-  return { dir, f }
-}
-
-test('split refuses ids that would escape the folder', () => {
-  const { dir, f } = singleWith('{ id: "../../evil", kind: system, title: E, summary: E }')
-  const r = cli('split', f, join(dir, 'out'))
-  assert.equal(r.status, 1)
-  assert.match(r.stderr + r.stdout, /must be camelCase/)
-  assert.throws(() => writeSharded({ title: 'T', nodes: [{ id: '../../evil' }] }, join(dir, 'out2')), /outside/)
-})
-
-test('split refuses a snippet lang that is not a valid sidecar extension', () => {
-  const { dir, f } = singleWith(
-    '{ id: b, kind: system, title: B, summary: B, code: { snippet: { lang: "c#", source: "x" } } }',
-  )
-  const r = cli('split', f, join(dir, 'out'))
-  assert.equal(r.status, 1)
-  assert.match(r.stderr + r.stdout, /lang "c#" may only use/)
-})
-
-test('split refuses relations from unknown nodes instead of dropping them', () => {
-  const { dir, f } = singleWith('{ id: b, kind: system, title: B, summary: B }')
-  edit(dir, 'design.yaml', s => s.replace('from: user', 'from: ghost'))
-  const r = cli('split', f, join(dir, 'out'))
-  assert.equal(r.status, 1)
-  assert.match(r.stderr + r.stdout, /unknown "from" ghost/)
+test('writeSharded refuses ids that would write outside its folder', () => {
+  assert.throws(() => writeSharded({ title: 'T', nodes: [{ id: '../../evil' }] }, join(tmp(), 'out')), /outside/)
 })
 
 // ── live server ────────────────────────────────────────────────────────────

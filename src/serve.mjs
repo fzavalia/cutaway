@@ -49,10 +49,9 @@ export function serve(input, { port = 4173, host = '127.0.0.1', out, log = conso
     res.writeHead(404).end('not found')
   })
 
-  // Watch the design folder (or the single file's folder); ignore build output and dotfiles.
-  const root = input.endsWith('.yaml') ? dirname(input) : input
+  // Watch the design folder; ignore build output and dotfiles.
   let timer = null
-  const watcher = watch(root, { recursive: true }, (_e, name) => {
+  const watcher = watch(input, { recursive: true }, (_e, name) => {
     const rel = name ? String(name) : '' // relative to the watched folder
     if (rel.split(sep).some(p => p.startsWith('.') && p.length > 1) || rel === 'dist' || rel.startsWith('dist' + sep))
       return
@@ -76,5 +75,5 @@ export function serve(input, { port = 4173, host = '127.0.0.1', out, log = conso
     for (const c of clients) c.end()
     server.close()
   }
-  return { ready, close, rebuild }
+  return { ready, close }
 }

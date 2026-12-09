@@ -62,7 +62,6 @@ The skill drives it, but you can run it yourself: `node ~/.claude/skills/fz-app-
 | `build [dir] [-o out.html]`           | self-contained `dist/index.html` to share       |
 | `tree [dir] [--under id] [--depth n]` | outline with file paths                         |
 | `show <id> [dir]`                     | one node or journey: files, relations, journeys |
-| `split <design.yaml> <dir>`           | convert a single-file design to folders         |
 
 ## Develop
 

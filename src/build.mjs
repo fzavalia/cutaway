@@ -9,9 +9,9 @@ const here = dirname(fileURLToPath(import.meta.url))
 // Bundled: viewer.html sits next to design.mjs (skill/bin). From source: ../skill/bin.
 const VIEWER = [join(here, 'viewer.html'), join(here, '../skill/bin/viewer.html')].find(p => existsSync(p))
 
-export const DESIGN_MARKER = '/*__DESIGN__*/ null'
-export const LIVE_MARKER = '/*__LIVE__*/'
-export const LIVE_SCRIPT = "new EventSource('/__events').addEventListener('reload', () => location.reload());"
+const DESIGN_MARKER = '/*__DESIGN__*/ null'
+const LIVE_MARKER = '/*__LIVE__*/'
+const LIVE_SCRIPT = "new EventSource('/__events').addEventListener('reload', () => location.reload());"
 
 // load + validate in one step: { design, errors, warnings, stats, loc }
 export function check(input) {

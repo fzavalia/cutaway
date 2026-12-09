@@ -1,14 +1,14 @@
-// Loads a design from a sharded directory (design/app.yaml + nodes/ + journeys/) or a single design.yaml.
-// Returns { design, loc, errors, root }:
+// Loads a design from a sharded directory (design/app.yaml + nodes/ + journeys/).
+// Returns { design, loc, errors }:
 //   design: the normalized object the validator and the viewer use
 //           { title, summary, nodes: [tree], relations: [{from,to,kind,label}], journeys: [...] }
 //   loc:    where each thing was written, so errors can name the file
 //           { nodes: Map(fullId → file), relations: [{ file, where }], journeys: Map(id → file), app: file }
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs'
-import { join, relative, basename, dirname, resolve } from 'node:path'
+import { join, relative, basename, resolve } from 'node:path'
 import { parse } from 'yaml'
 
-export const NODE_KEYS = [
+const NODE_KEYS = [
   'id',
   'kind',
   'title',
@@ -21,10 +21,10 @@ export const NODE_KEYS = [
   'relations',
   'code',
 ]
-export const REL_KEYS = ['to', 'kind', 'label']
-export const STEP_KEYS = ['from', 'to', 'label', 'back']
-export const JOURNEY_KEYS = ['id', 'title', 'actor', 'steps']
-export const APP_KEYS = ['title', 'summary', 'order', 'journeyOrder']
+const REL_KEYS = ['to', 'kind', 'label']
+const STEP_KEYS = ['from', 'to', 'label', 'back']
+const JOURNEY_KEYS = ['id', 'title', 'actor', 'steps']
+const APP_KEYS = ['title', 'summary', 'order', 'journeyOrder']
 const SNIPPET_RE = /^(.+)\.snippet\.([A-Za-z0-9+-]+)$/
 
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v)
@@ -46,8 +46,8 @@ const isFile = p => {
 
 export function load(input) {
   const root = resolve(input)
-  if (!existsSync(root)) return { errors: [`${input}: not found`], design: null, loc: null, root }
-  return statSync(root).isDirectory() ? loadDir(root) : loadFile(root)
+  if (!existsSync(root)) return { errors: [`${input}: not found`], design: null, loc: null }
+  return loadDir(root)
 }
 
 // ── shared: node objects → normalized tree + relations ────────────────────
@@ -131,65 +131,6 @@ function applyOrder(kids, order, file, key, errors, what = 'child') {
   return [...[...seen].filter(id => byId.has(id)).map(id => byId.get(id)), ...kids.filter(k => !seen.has(k.id))]
 }
 
-// ── single design.yaml ────────────────────────────────────────────────────
-function loadFile(path) {
-  const ctx = makeCtx(dirname(path))
-  const file = ctx.rel(path)
-  const doc = ctx.readYaml(path)
-  if (!doc) return { errors: ctx.errors, design: null, loc: ctx.loc, root: path }
-  if (!isObj(doc))
-    return {
-      errors: [...ctx.errors, `${file}: must be a mapping with title, summary, nodes, relations, journeys`],
-      design: null,
-      loc: ctx.loc,
-      root: path,
-    }
-  ctx.unknownKeys(doc, ['title', 'summary', 'nodes', 'relations', 'journeys'], file, '')
-  ctx.loc.app = file
-  // Top-level lists: a wrong type is an error, then treated as empty.
-  const list = key => {
-    if (doc[key] === undefined || Array.isArray(doc[key])) return doc[key] ?? []
-    ctx.errors.push(`${file}: ${key} must be a list`)
-    return []
-  }
-  const build = (list, parent, where) =>
-    (Array.isArray(list) ? list : []).flatMap((raw, i) => {
-      if (!isObj(raw) || typeof raw.id !== 'string') {
-        ctx.errors.push(`${file}: ${where}[${i}] needs an id`)
-        return []
-      }
-      const n = ctx.node(
-        { ...raw, children: undefined },
-        raw.id,
-        parent,
-        file,
-        `node ${parent ? parent + '.' : ''}${raw.id}`,
-      )
-      if (!n) return []
-      const kids = build(raw.children, parent ? `${parent}.${raw.id}` : raw.id, `${where}[${i}].children`)
-      return [
-        {
-          ...n.out,
-          ...(kids.length && { children: applyOrder(kids, raw.order, file, `node ${raw.id} order`, ctx.errors) }),
-        },
-      ]
-    })
-  const nodes = build(list('nodes'), null, 'nodes')
-  for (const [i, r] of list('relations').entries()) {
-    if (!isObj(r)) {
-      ctx.errors.push(`${file}: relations[${i}] must be a mapping`)
-      continue
-    }
-    ctx.unknownKeys(r, ['from', ...REL_KEYS], file, `relations[${i}] `)
-    ctx.relations.push({ from: r.from, to: r.to, kind: r.kind, ...(r.label !== undefined && { label: r.label }) })
-    ctx.loc.relations.push({ file, where: `relations[${i}]` })
-  }
-  const journeys = list('journeys').map((j, i) => journey(j, j?.id, file, `journeys[${i}] `, ctx))
-  for (const j of journeys) if (j.id) ctx.loc.journeys.set(j.id, file)
-  const design = { title: doc.title, summary: doc.summary, nodes, relations: ctx.relations, journeys }
-  return { design, loc: ctx.loc, errors: ctx.errors, root: path }
-}
-
 function journey(raw, id, file, tag, ctx) {
   if (!isObj(raw)) {
     ctx.errors.push(`${file}: ${tag}must be a mapping`)
@@ -219,7 +160,6 @@ function loadDir(root) {
       ],
       design: null,
       loc: ctx.loc,
-      root,
     }
   const app = ctx.readYaml(appPath) ?? {}
   ctx.unknownKeys(app, APP_KEYS, 'app.yaml', '')
@@ -334,5 +274,5 @@ function loadDir(root) {
   }
   journeys = applyOrder(journeys, app.journeyOrder, 'app.yaml', 'journeyOrder', ctx.errors, 'journey')
   const design = { title: app.title, summary: app.summary, nodes: tops, relations: ctx.relations, journeys }
-  return { design, loc: ctx.loc, errors: ctx.errors, root }
+  return { design, loc: ctx.loc, errors: ctx.errors }
 }

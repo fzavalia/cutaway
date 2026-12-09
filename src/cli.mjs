@@ -1,4 +1,4 @@
-// fz-app-designer CLI: init | check | build | serve | tree | show | split
+// fz-app-designer CLI: init | check | build | serve | tree | show
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import { join, resolve, dirname, relative } from 'node:path'
 import { check, renderHtml } from './build.mjs'
@@ -14,10 +14,8 @@ const HELP = `Usage: design.mjs <command> [design-dir] [options]
   serve [dir] [--port 4173]        live preview: rebuilds and reloads the page on every change
   tree  [dir] [--under id] [--depth n]   outline of the node tree with each node's file
   show  <id> [dir]                 one node (or journey): file, summary, relations, journeys
-  split <design.yaml> <dir>        convert a single-file design to the sharded folder layout
 
-[dir] defaults to ./design or . (whichever holds app.yaml).
-A path to a single design.yaml also works for check, build, serve, tree and show.`
+[dir] defaults to ./design or . (whichever holds app.yaml).`
 
 const argv = process.argv.slice(2)
 const cmd = argv.shift()
@@ -41,7 +39,7 @@ const findDir = given => {
   fail('No design folder found (looked for design/ and ./ with an app.yaml). Pass the folder, or run "init".')
 }
 const shown = p => relative(process.cwd(), p) || '.'
-const defaultOut = input => join(input.endsWith('.yaml') ? dirname(input) : input, 'dist', 'index.html')
+const defaultOut = input => join(input, 'dist', 'index.html')
 
 const report = (r, input) => {
   for (const w of r.warnings) console.error(`warning: ${w}`)
@@ -168,13 +166,11 @@ const cmds = {
     const { n, parent } = all.get(id)
     const file = l.loc.nodes.get(id)
     const base = file.replace(/\.yaml$/, '')
-    const root = input.endsWith('.yaml') ? dirname(input) : input
-    const side =
-      existsSync(join(root, dirname(file))) && !input.endsWith('.yaml')
-        ? readdirSync(join(root, dirname(file)))
-            .filter(f => f.startsWith(base.split('/').pop() + '.') && !f.endsWith('.yaml'))
-            .map(f => join(dirname(file), f))
-        : []
+    const side = existsSync(join(input, dirname(file)))
+      ? readdirSync(join(input, dirname(file)))
+          .filter(f => f.startsWith(base.split('/').pop() + '.') && !f.endsWith('.yaml'))
+          .map(f => join(dirname(file), f))
+      : []
     console.log(`${id}  [${n.kind}${n.status ? ', ' + n.status : ''}] ${n.title}`)
     console.log(`file: ${file}${side.length ? `\ncode: ${side.join(', ')}` : n.code ? '\ncode: inline' : ''}`)
     console.log(`summary: ${n.summary ?? ''}${n.tech ? `\ntech: ${n.tech}` : ''}`)
@@ -195,18 +191,6 @@ const cmds = {
         if (inside(s.from) || inside(s.to)) js.push(`  ${jj.id} step ${i + 1}: ${s.label ?? ''}`)
       })
     if (js.length) console.log(`journeys:\n${js.join('\n')}`)
-  },
-  split() {
-    const [src, dir] = pos
-    if (!src || !dir) fail('usage: split <design.yaml> <dir>')
-    if (existsSync(dir) && readdirSync(dir).length) fail(`${dir} is not empty`)
-    // Validate fully first: ids and snippet langs become file names.
-    const l = check(src)
-    if (!l.design || l.errors.length) fail(`✗ fix ${src} first:\n  - ${l.errors.join('\n  - ')}`)
-    const files = writeSharded(l.design, dir)
-    console.log(`✓ wrote ${files.length} files to ${dir}/`)
-    const r = check(dir)
-    report(r, dir)
   },
 }
 
