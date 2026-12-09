@@ -845,7 +845,7 @@
         line-height: 1.4;
         color: var(--mute);
         display: -webkit-box;
-        -webkit-line-clamp: 2;
+        -webkit-line-clamp: 3;
         -webkit-box-orient: vertical;
         overflow: hidden;
       }
@@ -1003,6 +1003,14 @@
       }
       .zoomctl #zreset {
         min-width: 52px;
+      }
+      .zoomctl #zfit {
+        margin-left: 2px;
+        border-left: 1.5px solid var(--line);
+        border-radius: 0 8px 8px 0;
+      }
+      .zoomctl #zfit[aria-pressed='true'] {
+        background: var(--accent);
       }
       .hint {
         position: absolute;
@@ -1359,7 +1367,8 @@
         <div class="zoomctl" id="zoomctl" aria-label="Zoom">
           <button id="zout" aria-label="Zoom out of the canvas" data-ic="minus"></button
           ><button id="zreset" aria-label="Reset zoom">100%</button
-          ><button id="zin" aria-label="Zoom into the canvas" data-ic="plus"></button>
+          ><button id="zin" aria-label="Zoom into the canvas" data-ic="plus"></button
+          ><button id="zfit" aria-label="Fit the level to the window" title="Fit to window (F)" data-ic="fit"></button>
         </div>
       </section>
     </main>
@@ -1375,6 +1384,7 @@
           chev: '<path d="m9 18 6-6-6-6"/>',
           minus: '<path d="M5 12h14"/>',
           plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+          fit: '<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>',
           next: '<path d="M6 4l12 8-12 8z"/>',
           prev: '<path d="M18 4 6 12l12 8z"/>',
           zoom: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M11 8v6"/><path d="M8 11h6"/>',
@@ -1491,7 +1501,10 @@
         }
 
         // ── state + routing (#wallet-gateway, #journey-signIn-2) ──
-        const st = { focus: null, journey: null, step: 0, tab: 'pseudo', side: 'explore', zoom: 1 }
+        // zoom is the user's own zoom; fit (the default) instead shrinks each level to fit the window, down to
+        // FIT_MIN; z is the zoom the current level is drawn at
+        const st = { focus: null, journey: null, step: 0, tab: 'pseudo', side: 'explore', zoom: 1, fit: true, z: 1 }
+        const FIT_MIN = 0.75
         const hashFor = () =>
           st.journey && st.focus === stepFocus()
             ? `journey-${st.journey.id}-${st.step + 1}`
@@ -1515,12 +1528,13 @@
         const VIEW_KEY = 'fz-app-designer:view'
         const saveView = () => {
           try {
-            sessionStorage.setItem(VIEW_KEY, JSON.stringify({ zoom: st.zoom, side: st.side }))
+            sessionStorage.setItem(VIEW_KEY, JSON.stringify({ zoom: st.zoom, fit: st.fit, side: st.side }))
           } catch {}
         }
         try {
           const v = JSON.parse(sessionStorage.getItem(VIEW_KEY) || 'null')
           if (v && v.zoom >= 0.4 && v.zoom <= 2) st.zoom = v.zoom
+          if (v && typeof v.fit === 'boolean') st.fit = v.fit
           if (v && (v.side === 'explore' || v.side === 'journeys')) st.side = v.side
         } catch {}
         const receiver = s => (s.back ? s.from : s.to)
@@ -1757,14 +1771,18 @@
             bottomPad = narrow ? 0 : 64, // room for the floating controls
             availW = W - 2 * P - lw - rw - 2 * pad,
             availH = narrow ? 1e9 : H - 2 * P - head - pad - bottomPad
-          // card size for c columns; cards never shrink below MIN_W on a wide screen, they scroll instead
-          const MIN_W = 200
+          // card size for c columns; cards never shrink below MIN_W on a wide screen, they scroll instead.
+          // A card is tall enough for its summary: a one-line title with three summary lines, or a
+          // two-line title with two; a level taller than the window scrolls
+          const MIN_W = 200,
+            MIN_H = 132,
+            CARD_H = 140
           const geom = c => {
             const rows = Math.ceil(n / c),
               cw = (availW - gap * (c - 1)) / c,
               ch = (availH - gap * (rows - 1)) / rows
             const bw = narrow ? Math.min(cw, 270) : Math.max(MIN_W, Math.min(cw, 270)),
-              bh = Math.max(86, Math.min(ch, 104))
+              bh = Math.max(MIN_H, Math.min(ch, CARD_H))
             return {
               c,
               rows,
@@ -1772,7 +1790,7 @@
               bh,
               gridW: c * bw + (c - 1) * gap,
               gridH: rows * bh + (rows - 1) * gap,
-              fit: Math.min(cw / 240, Math.min(ch, 130) / 104),
+              fit: Math.min(cw / 240, Math.min(ch, 160) / CARD_H),
             }
           }
           const slotsAt = (g, gx, gy) =>
@@ -1797,7 +1815,7 @@
           if (!narrow && !pinned && n > 2) {
             // try a few column counts around the fitting one and keep the least cluttered; scrolling costs a
             // little, so a wider (or taller) grid wins only when it untangles the wires
-            const key = (m.F || '') + '|' + Math.round(availW / 300)
+            const key = (m.F || '') + '|' + Math.round(availW / 300) + (st.fit ? '|fit' : '')
             if (!ARRANGED.has(key)) {
               const cands = []
               for (let c = Math.max(1, fitG.c - 1); c <= Math.min(n, fitG.c + 3); c++) cands.push(geom(c))
@@ -1809,8 +1827,11 @@
                 for (const id of m.left) fixed.set(id, [-pad - gapX - sw / 2, cg.gridH / 2])
                 for (const id of m.right) fixed.set(id, [cg.gridW + pad + gapX + sw / 2, cg.gridH / 2])
                 const r = arrange(m.center, slotsAt(cg, 0, 0), m.edges, fixed, cg.bw + gap, sink, 4e7 / cands.length)
+                // a grid wider than the window hides whole columns; one taller only scrolls down, unless the
+                // level is fitted to the window, where either one shrinks it
                 const scroll =
-                  Math.max(0, cg.gridW - availW) / (cg.bw + gap) + Math.max(0, cg.gridH - availH) / (cg.bh + gap)
+                  12 * (Math.max(0, cg.gridW - availW) / (cg.bw + gap)) +
+                  (st.fit ? 12 : 1) * (Math.max(0, cg.gridH - availH) / (cg.bh + gap))
                 const total = r.cost + 3 * scroll
                 if (!pick || total < pick.total - 1e-6) pick = { total, c: cg.c, ids: r.ids }
               }
@@ -1891,21 +1912,35 @@
           }
         }
         // place a label on the wire where it overlaps no box and no other label
-        const placeLabel = (w, size, rects, taken) => {
+        const placeLabel = (w, size, rects, taken, near = false) => {
           const [lw, lh] = size
           const hit = (x, y) =>
             [...rects, ...taken].some(
               r => x - lw / 2 < r.x + r.w && x + lw / 2 > r.x && y - lh / 2 < r.y + r.h && y + lh / 2 > r.y,
             )
+          const take = (x, y) => {
+            taken.push({ x: x - lw / 2, y: y - lh / 2, w: lw, h: lh })
+            return [x, y]
+          }
           for (const t of [0.5, 0.4, 0.6, 0.3, 0.7, 0.22, 0.78]) {
             let [x, y] = w.at(t)
             if (w.side) x += w.side * (lw / 2 + 6)
-            if (!hit(x, y)) {
-              taken.push({ x: x - lw / 2, y: y - lh / 2, w: lw, h: lh })
-              return [x, y]
-            }
+            if (!hit(x, y)) return take(x, y)
           }
-          return null // no clear spot: the wire keeps its tooltip
+          if (!near) return null // no clear spot: the wire keeps its tooltip
+          // a hovered card's label may move off its wire into the nearest gap, but never onto a card
+          for (const d of [16, 30, 46, 64, 86, 110])
+            for (const t of [0.5, 0.35, 0.65, 0.2, 0.8, 0.1, 0.9]) {
+              const [x, y] = w.at(t)
+              for (const [dx, dy] of [
+                [0, -d],
+                [0, d],
+                [lw / 2 + d, 0],
+                [-lw / 2 - d, 0],
+              ])
+                if (!hit(x + dx, y + dy)) return take(x + dx, y + dy)
+            }
+          return null
         }
         const pill = txt => [Math.min(240, txt.length * 6.7 + 20), 26]
         const edgeLabel = e => {
@@ -1940,8 +1975,25 @@
         const renderGraph = (F, el) => {
           const W = stage.clientWidth,
             H = stage.clientHeight
-          const m = sceneModel(F),
+          const m = sceneModel(F)
+          // fit: lay the level out for a bigger window drawn smaller, and keep the first scale at which it
+          // fits whole; a level too big even at FIT_MIN scrolls down. A phone only fits sideways (it stacks)
+          let L, z
+          if (!st.fit) {
             L = layout(m, W, H)
+            z = st.zoom
+          } else {
+            // otherwise keep the layout that shows the most of the level at the largest size
+            let best = -1
+            for (const s of W < 640 ? [1] : [1, 0.9, 0.8, FIT_MIN]) {
+              const l = layout(m, W / s, H / s),
+                r = Math.min(1, W / l.W, W < 640 ? 1 : H / l.H)
+              if (r > best + 1e-3) [L, best] = [l, r]
+              if (r >= s - 1e-3) break // fits whole at this scale
+            }
+            z = Math.max(FIT_MIN, best)
+          }
+          st.z = z
           const step = st.journey && st.journey.steps[st.step]
           const hot = step && { a: repIn(sender(step), F), b: repIn(receiver(step), F) }
           const seen = new Set(m.edges.map(e => e.a + '>' + e.b))
@@ -1961,7 +2013,7 @@
             hotSvg = `<path class="hot" d="${w.d}" marker-end="url(#ahh)"></path><circle class="hot" cx="${w.ax}" cy="${w.ay}" r="4"/>`
             const txt = short(step.label || '', 60)
             const size = [Math.min(260, txt.length * 6.7 + 20), txt.length > 34 ? 44 : 26]
-            const xy = placeLabel(w, size, rects, taken) || [w.lx, w.ly - 16]
+            const xy = placeLabel(w, size, rects, taken, true) || [w.lx, w.ly - 16]
             if (wide && txt)
               labels.push(`<span class="elabel hot" style="left:${xy[0]}px;top:${xy[1]}px">${esc(txt)}</span>`)
           }
@@ -1986,7 +2038,7 @@
             ? `<div class="frame" style="left:${L.frame.x}px;top:${L.frame.y}px;width:${L.frame.w}px;height:${L.frame.h}px"><div class="fh k-${esc(fn.kind)}"><i class="dot"></i><b>${esc(fn.title)}</b><span class="chip">${kindName(fn)}</span>${fn.tech ? `<span class="tech">${esc(fn.tech)}</span>` : ''}</div></div>`
             : ''
           const boxes = [...L.pos].map(([id, p]) => boxHtml(id, p)).join('')
-          el.innerHTML = `<div class="canvas" style="width:${L.W}px;height:${L.H}px;zoom:${st.zoom}">${frame}<svg class="wires" width="${L.W}" height="${L.H}">${defs}${svg}${hotSvg}</svg><div class="elabels">${labels.join('')}</div><div class="elabels pop"></div>${boxes}</div>`
+          el.innerHTML = `<div class="canvas" style="width:${L.W}px;height:${L.H}px;zoom:${z}">${frame}<svg class="wires" width="${L.W}" height="${L.H}">${defs}${svg}${hotSvg}</svg><div class="elabels">${labels.join('')}</div><div class="elabels pop"></div>${boxes}</div>`
           el._quiet = quiet && { wires, rects, taken }
           if (hot) {
             el.querySelector(`.box[data-id="${CSS.escape(hot.a || '')}"]`)?.classList.add('from')
@@ -1995,14 +2047,14 @@
           const tgt = hot && hot.b && el.querySelector(`.box[data-id="${CSS.escape(hot.b)}"]`)
           if (tgt) {
             const p = L.pos.get(hot.b)
-            el.scrollTop = Math.max(0, (p.y + p.h / 2) * st.zoom - el.clientHeight / 2)
-            el.scrollLeft = Math.max(0, (p.x + p.w / 2) * st.zoom - el.clientWidth / 2)
+            el.scrollTop = Math.max(0, (p.y + p.h / 2) * z - el.clientHeight / 2)
+            el.scrollLeft = Math.max(0, (p.x + p.w / 2) * z - el.clientWidth / 2)
           }
           // show as many summary lines as fit under the title
           for (const b of el.querySelectorAll('.box')) {
             const sEl = b.querySelector('.s')
             if (!sEl) continue
-            const lines = Math.min(2, Math.floor((b.clientHeight - sEl.offsetTop - 10) / 17.5))
+            const lines = Math.min(3, Math.floor((b.clientHeight - sEl.offsetTop - 12) / 18.2))
             if (lines < 1) sEl.style.display = 'none'
             else sEl.style.webkitLineClamp = String(lines)
           }
@@ -2037,8 +2089,8 @@
             pop.innerHTML = q.wires
               .filter(x => x.e.a === id || x.e.b === id)
               .map(x => {
-                // a short wire between neighbours has no clear spot: then the label may cover a card edge
-                const xy = placeLabel(x.w, pill(x.txt), q.rects, taken) || placeLabel(x.w, pill(x.txt), [], taken)
+                // a short wire between neighbours has no clear spot on it: the label then sits just beside it
+                const xy = placeLabel(x.w, pill(x.txt), q.rects, taken, true)
                 return xy ? labelHtml(x.e, x.txt, xy, ' on') : ''
               })
               .join('')
@@ -2220,13 +2272,21 @@
         // pinch keeps fine values (rounding each small step would stick below 60%); buttons and keys step by 10%
         const setZoom = z => {
           if (st.focus && isLeaf(st.focus)) return // code pages have no zoom
+          st.fit = false
           st.zoom = Math.round(Math.min(2, Math.max(0.4, z)) * 1000) / 1000
           if (current) render(current)
           paintZoom()
           saveView()
         }
         const stepZoom = dir =>
-          setZoom(dir > 0 ? (Math.floor(st.zoom * 10 + 1e-6) + 1) / 10 : (Math.ceil(st.zoom * 10 - 1e-6) - 1) / 10)
+          setZoom(dir > 0 ? (Math.floor(st.z * 10 + 1e-6) + 1) / 10 : (Math.ceil(st.z * 10 - 1e-6) - 1) / 10)
+        const fitZoom = () => {
+          if (st.focus && isLeaf(st.focus)) return
+          st.fit = true
+          if (current) render(current)
+          paintZoom()
+          saveView()
+        }
 
         // ── chrome: header, breadcrumbs, sidebar, floating controls ──
         const $ = id => document.getElementById(id)
@@ -2239,7 +2299,8 @@
           `${N.size} nodes · ${RELS.length} relations · ${JOURNEYS.length} journey${JOURNEYS.length === 1 ? '' : 's'}`
 
         const paintZoom = () => {
-          $('zreset').textContent = Math.round(st.zoom * 100) + '%'
+          $('zreset').textContent = Math.round(st.z * 100) + '%'
+          $('zfit').setAttribute('aria-pressed', String(st.fit))
           $('zoomctl').hidden = !!(st.focus && isLeaf(st.focus))
         }
 
@@ -2417,6 +2478,7 @@
           if (t.id === 'zin') return stepZoom(1)
           if (t.id === 'zout') return stepZoom(-1)
           if (t.id === 'zreset') return setZoom(1)
+          if (t.id === 'zfit') return fitZoom()
           if (t.dataset.side) {
             st.side = t.dataset.side
             saveView()
@@ -2466,6 +2528,7 @@
           if (ev.key === '+' || ev.key === '=') return stepZoom(1)
           if (ev.key === '-') return stepZoom(-1)
           if (ev.key === '0') return setZoom(1)
+          if (ev.key === 'f') return fitZoom()
           if (st.journey && (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft')) {
             ev.preventDefault()
             goStep(st.step + (ev.key === 'ArrowRight' ? 1 : -1))
@@ -2510,7 +2573,7 @@
           ev => {
             if (!ev.ctrlKey || (st.focus && isLeaf(st.focus))) return
             ev.preventDefault()
-            setZoom(st.zoom * (ev.deltaY < 0 ? 1.08 : 1 / 1.08))
+            setZoom(st.z * (ev.deltaY < 0 ? 1.08 : 1 / 1.08))
           },
           { passive: false },
         )
@@ -2522,7 +2585,10 @@
         let rt = 0
         const ro = new ResizeObserver(() => {
           clearTimeout(rt)
-          rt = setTimeout(() => current && render(current), 80)
+          rt = setTimeout(() => {
+            if (current) render(current)
+            paintZoom()
+          }, 80)
         })
         ro.observe(stage)
 
