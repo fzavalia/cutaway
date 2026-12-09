@@ -9,10 +9,13 @@
     "bundle": "node scripts/bundle.mjs",
     "test": "npm run bundle && node --test test/unit.test.mjs",
     "test:install": "bash test/install.test.sh",
-    "test:all": "npm test && npm run test:install"
+    "test:all": "npm test && npm run test:install",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "devDependencies": {
     "esbuild": "^0.25.0",
+    "prettier": "3.10.2",
     "yaml": "^2.6.0"
   }
 }
