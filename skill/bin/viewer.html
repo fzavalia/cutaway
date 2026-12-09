@@ -582,6 +582,12 @@
       .scene.leaf {
         background: var(--bg);
       }
+      .scene.pan {
+        cursor: grab;
+      }
+      .scene.pan.panning {
+        cursor: grabbing;
+      }
       .scene.jbar .detail {
         padding-bottom: 150px; /* clear the floating step bar */
       }
@@ -651,6 +657,37 @@
       .elabel.dim {
         opacity: 0.35;
       }
+      /* hovering a card: its wires and neighbours stay, everything else steps back */
+      .wires g,
+      .elabel {
+        transition: opacity 0.15s;
+      }
+      .canvas.lit .wires g:not(.on),
+      .canvas.lit .elabel:not(.on):not(.hot) {
+        opacity: 0.1;
+      }
+      .canvas.lit .wires g.on {
+        opacity: 1;
+      }
+      .canvas.lit .wires g.on path {
+        stroke: var(--accent);
+        marker-end: url(#ahl);
+      }
+      .canvas.lit .wires g.on circle {
+        stroke: var(--accent);
+      }
+      .canvas.lit .box:not(.on) {
+        opacity: 0.45;
+      }
+      .elabels.pop .elabel {
+        pointer-events: none; /* moving onto a label must not end the hover that drew it */
+      }
+      .elabel.on {
+        opacity: 1;
+        color: var(--ink);
+        border-color: var(--accent-line);
+        z-index: 1;
+      }
       .elabel.hot {
         background: #1f1840;
         border-color: var(--accent-line);
@@ -708,7 +745,8 @@
         transition:
           background 0.15s,
           border-color 0.15s,
-          box-shadow 0.15s;
+          box-shadow 0.15s,
+          opacity 0.15s;
       }
       .box:hover {
         background: var(--panel2);
@@ -1217,7 +1255,7 @@
           ><button class="btn primary" id="next">Next step<i data-ic="next"></i></button>
           <p id="jpos"></p>
         </div>
-        <span class="hint" id="hint">Click a card to zoom in · <kbd>Esc</kbd> zoom out</span>
+        <span class="hint" id="hint">Hover a card to trace its wires · click to zoom in · <kbd>Esc</kbd> zoom out</span>
         <div class="zoomctl" id="zoomctl" aria-label="Zoom">
           <button id="zout" aria-label="Zoom out of the canvas" data-ic="minus"></button
           ><button id="zreset" aria-label="Reset zoom">100%</button
@@ -1429,6 +1467,153 @@
           return { F, center, left, right, edges: [...edges.values()] }
         }
 
+        // ── arrangement: which card goes in which grid slot ───────
+        // Unless the design pins an `order`, cards are swapped between slots until the wires are short,
+        // read top → bottom, pass behind no other card and cross as little as possible.
+        const segCross = (a, b, c, d) => {
+          const o = (p, q, r) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]))
+          return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0
+        }
+        const segHitsRect = (a, b, r) => {
+          // Liang–Barsky clip of segment a→b against rect r
+          const dx = b[0] - a[0],
+            dy = b[1] - a[1]
+          let t0 = 0,
+            t1 = 1
+          for (const [p, q] of [
+            [-dx, a[0] - r.x],
+            [dx, r.x + r.w - a[0]],
+            [-dy, a[1] - r.y],
+            [dy, r.y + r.h - a[1]],
+          ]) {
+            if (!p) {
+              if (q < 0) return false
+              continue
+            }
+            const t = q / p
+            if (p < 0) t0 = Math.max(t0, t)
+            else t1 = Math.min(t1, t)
+            if (t0 >= t1) return false
+          }
+          return true
+        }
+        // ids: cards to place; slots: [{x,y,w,h,c:[cx,cy]}], one per card; fixed: id → [x,y] of cards outside
+        // the grid; sink(id): data (stores, tables, queues), which always takes the last slots, i.e. the bottom
+        // row, where readers expect it. budget: rough count of operations to spend.
+        // Returns { ids: the ids in slot order, cost: how cluttered that is (lower is better) }.
+        const arrange = (ids, slots, edges, fixed, unit, sink, budget = 4e7) => {
+          const n = ids.length,
+            ix = new Map(ids.map((id, i) => [id, i])),
+            sinks = ids.map(sink)
+          // one wire per pair; a two-way pair has no "down" direction
+          const E = [],
+            byPair = new Map()
+          for (const e of edges) {
+            const a = ix.has(e.a) ? ix.get(e.a) : fixed.get(e.a),
+              b = ix.has(e.b) ? ix.get(e.b) : fixed.get(e.b)
+            if (a == null || b == null || (typeof a !== 'number' && typeof b !== 'number')) continue
+            const key = [e.a, e.b].sort().join('>')
+            if (byPair.has(key)) byPair.get(key).flow = false
+            else {
+              const x = { a, b, flow: typeof a === 'number' && typeof b === 'number' }
+              byPair.set(key, x)
+              E.push(x)
+            }
+          }
+          const cost = at => {
+            const pt = v => (typeof v === 'number' ? slots[at[v]].c : v)
+            const segs = E.map(e => [pt(e.a), pt(e.b), e])
+            let s = 0
+            for (const [p, q, e] of segs) {
+              s += Math.hypot(q[0] - p[0], q[1] - p[1]) / unit
+              if (e.flow && q[1] < p[1] - 1) s += 3
+              for (let k = 0; k < n; k++) if (k !== e.a && k !== e.b && segHitsRect(p, q, slots[at[k]])) s += 6
+            }
+            for (let i = 0; i < segs.length; i++)
+              for (let j = i + 1; j < segs.length; j++) {
+                const A = segs[i][2],
+                  B = segs[j][2]
+                if (A.a === B.a || A.a === B.b || A.b === B.a || A.b === B.b) continue
+                if (segCross(segs[i][0], segs[i][1], segs[j][0], segs[j][1])) s += 3
+              }
+            return s
+          }
+          // start from layers: callers above callees, so stores sink to the bottom (DFS drops cycle edges)
+          const adj = ids.map(() => []),
+            keep = ids.map(() => []),
+            state = new Array(n).fill(0),
+            topo = [],
+            layer = new Array(n).fill(0)
+          for (const e of edges) if (ix.has(e.a) && ix.has(e.b)) adj[ix.get(e.a)].push(ix.get(e.b))
+          const dfs = u => {
+            state[u] = 1
+            for (const v of adj[u]) {
+              if (state[v] === 1) continue // back edge: closes a cycle
+              if (!state[v]) dfs(v)
+              keep[u].push(v)
+            }
+            state[u] = 2
+            topo.push(u)
+          }
+          for (let i = 0; i < n; i++) if (!state[i]) dfs(i)
+          for (const u of topo.reverse()) for (const v of keep[u]) layer[v] = Math.max(layer[v], layer[u] + 1)
+          const slotsOf = nodes => {
+            const at = new Array(n)
+            nodes.forEach((node, slot) => (at[node] = slot))
+            return at
+          }
+          const seq = ids.map((_, i) => i)
+          // a few deterministic shuffles as extra starting points, to escape a poor local optimum
+          let seed = 7
+          const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646
+          const shuffled = () => {
+            const a = [...seq]
+            for (let i = a.length - 1; i > 0; i--) {
+              const j = Math.floor(rnd() * (i + 1))
+              ;[a[i], a[j]] = [a[j], a[i]]
+            }
+            return a
+          }
+          const dataLast = order => [...order.filter(i => !sinks[i]), ...order.filter(i => sinks[i])]
+          const starts = [
+            [...seq].sort((a, b) => layer[a] - layer[b] || a - b),
+            seq,
+            shuffled(),
+            shuffled(),
+            shuffled(),
+          ].map(dataLast)
+          // swap pairs while it helps, within a fixed budget so huge levels stay responsive
+          const per = E.length * E.length + E.length * n + 1
+          let evals = Math.floor(budget / per),
+            best = null
+          for (const start of starts) {
+            if (evals <= 0) break
+            const at = slotsOf(start)
+            let c0 = cost(at),
+              improved = true
+            while (improved && evals > 0) {
+              improved = false
+              for (let i = 0; i < n && evals > 0; i++)
+                for (let j = i + 1; j < n && evals > 0; j++, evals--) {
+                  if (sinks[i] !== sinks[j]) continue // data stays in the bottom slots
+                  ;[at[i], at[j]] = [at[j], at[i]]
+                  const c = cost(at)
+                  if (c < c0 - 1e-6) {
+                    c0 = c
+                    improved = true
+                  } else [at[i], at[j]] = [at[j], at[i]]
+                }
+            }
+            if (!best || c0 < best.c - 1e-6) best = { c: c0, at }
+          }
+          const out = new Array(n)
+          best.at.forEach((slot, node) => (out[slot] = ids[node]))
+          return { ids: out, cost: best.c }
+        }
+        const SINKS = new Set(['store', 'table', 'queue'])
+        // focus|width bucket → { c: columns, ids in slot order }; keeps cards still across small resizes
+        const ARRANGED = new Map()
+
         const layout = (m, W, H) => {
           const narrow = W < 640,
             P = narrow ? 16 : 32,
@@ -1457,51 +1642,107 @@
               x += w + 12
             }
           }
-          let fx, fy, fw, fh
-          if (narrow) {
-            let y = P
-            if (m.left.length) {
-              placeRow(m.left, y)
-              y += 84 + 44
-            }
-            fx = P
-            fy = y
-            fw = W - 2 * P
-          } else {
-            const lw = m.left.length ? sw + gapX : 0,
-              rw = m.right.length ? sw + gapX : 0
-            fx = P + lw
+          // the grid's frame starts after the left column; its width grows past the window when the grid
+          // needs it, and the scene then scrolls sideways
+          const lw = !narrow && m.left.length ? sw + gapX : 0,
+            rw = !narrow && m.right.length ? sw + gapX : 0
+          let fx = P + lw,
             fy = P
-            fw = W - 2 * P - lw - rw
+          if (narrow && m.left.length) {
+            placeRow(m.left, fy)
+            fy += 84 + 44
           }
-          // grid for the focus' children
           const n = m.center.length,
-            availW = fw - 2 * pad,
-            gap = narrow ? 28 : 64
-          // leave room at the bottom for the floating controls
-          const bottomPad = narrow ? 0 : 64
-          let best = null
-          for (let c = 1; c <= n; c++) {
+            gap = narrow ? 28 : 64,
+            bottomPad = narrow ? 0 : 64, // room for the floating controls
+            availW = W - 2 * P - lw - rw - 2 * pad,
+            availH = narrow ? 1e9 : H - 2 * P - head - pad - bottomPad
+          // card size for c columns; cards never shrink below MIN_W on a wide screen, they scroll instead
+          const MIN_W = 200
+          const geom = c => {
             const rows = Math.ceil(n / c),
-              cw = (availW - gap * (c - 1)) / c
-            const ch = ((narrow ? 1e9 : H - 2 * P - head - pad - bottomPad) - gap * (rows - 1)) / rows
-            const score = Math.min(cw / 240, Math.min(ch, 130) / 104)
-            if (!best || score > best.score + 0.01) best = { c, rows, cw, ch, score }
+              cw = (availW - gap * (c - 1)) / c,
+              ch = (availH - gap * (rows - 1)) / rows
+            const bw = narrow ? Math.min(cw, 270) : Math.max(MIN_W, Math.min(cw, 270)),
+              bh = Math.max(86, Math.min(ch, 104))
+            return {
+              c,
+              rows,
+              bw,
+              bh,
+              gridW: c * bw + (c - 1) * gap,
+              gridH: rows * bh + (rows - 1) * gap,
+              fit: Math.min(cw / 240, Math.min(ch, 130) / 104),
+            }
           }
-          const bw = Math.min(best.cw, 270),
-            bh = Math.max(86, Math.min(best.ch, 104))
-          const gridW = best.c * bw + (best.c - 1) * gap,
-            gridH = best.rows * bh + (best.rows - 1) * gap
-          fh = narrow ? gridH + head + pad * 2 : Math.max(H - 2 * P - bottomPad, gridH + head + pad * 2)
-          const gx = fx + pad + (availW - gridW) / 2,
-            gy = fy + head + Math.max(pad, (fh - head - gridH) / 2)
-          m.center.forEach((id, i) => {
-            const r = Math.floor(i / best.c),
-              c = i % best.c
-            const inRow = Math.min(best.c, n - r * best.c),
-              off = ((best.c - inRow) * (bw + gap)) / 2
-            pos.set(id, { x: gx + off + c * (bw + gap), y: gy + r * (bh + gap), w: bw, h: bh })
+          const slotsAt = (g, gx, gy) =>
+            m.center.map((_, i) => {
+              const r = Math.floor(i / g.c),
+                c = i % g.c
+              const inRow = Math.min(g.c, n - r * g.c),
+                off = ((g.c - inRow) * (g.bw + gap)) / 2
+              const x = gx + off + c * (g.bw + gap),
+                y = gy + r * (g.bh + gap)
+              return { x, y, w: g.bw, h: g.bh, c: [x + g.bw / 2, y + g.bh / 2] }
+            })
+          // the column count that best fits the window
+          let fitG = geom(1)
+          for (let c = 2; c <= n; c++) {
+            const g = geom(c)
+            if (g.fit > fitG.fit + 0.01) fitG = g
+          }
+          const pinned = m.F ? !!N.get(m.F).ordered : !!D.ordered
+          let g = fitG,
+            order = m.center
+          if (!narrow && !pinned && n > 2) {
+            // try a few column counts around the fitting one and keep the least cluttered; scrolling costs a
+            // little, so a wider (or taller) grid wins only when it untangles the wires
+            const key = (m.F || '') + '|' + Math.round(availW / 300)
+            if (!ARRANGED.has(key)) {
+              const cands = []
+              for (let c = Math.max(1, fitG.c - 1); c <= Math.min(n, fitG.c + 3); c++) cands.push(geom(c))
+              const sink = id => SINKS.has(N.get(id).kind)
+              let pick = null
+              for (const cg of cands) {
+                // grid at the origin; side cards sit beside it, level with its middle
+                const fixed = new Map()
+                for (const id of m.left) fixed.set(id, [-pad - gapX - sw / 2, cg.gridH / 2])
+                for (const id of m.right) fixed.set(id, [cg.gridW + pad + gapX + sw / 2, cg.gridH / 2])
+                const r = arrange(m.center, slotsAt(cg, 0, 0), m.edges, fixed, cg.bw + gap, sink, 4e7 / cands.length)
+                const scroll =
+                  Math.max(0, cg.gridW - availW) / (cg.bw + gap) + Math.max(0, cg.gridH - availH) / (cg.bh + gap)
+                const total = r.cost + 3 * scroll
+                if (!pick || total < pick.total - 1e-6) pick = { total, c: cg.c, ids: r.ids }
+              }
+              ARRANGED.set(key, pick)
+            }
+            const a = ARRANGED.get(key)
+            g = geom(a.c)
+            order = a.ids
+          }
+          const fw = Math.max(availW, g.gridW) + 2 * pad,
+            fh = narrow ? g.gridH + head + pad * 2 : Math.max(H - 2 * P - bottomPad, g.gridH + head + pad * 2)
+          const gx = fx + pad + (fw - 2 * pad - g.gridW) / 2,
+            gy = fy + head + Math.max(pad, (fh - head - g.gridH) / 2)
+          const slots = slotsAt(g, gx, gy)
+          order.forEach((id, i) => {
+            const { x, y, w, h } = slots[i]
+            pos.set(id, { x, y, w, h })
           })
+          // side cards follow the grid cards they wire to (unless the overview's order is pinned)
+          const bary = id => {
+            let s = 0,
+              k = 0
+            for (const e of m.edges) {
+              const p = pos.get(e.a === id ? e.b : e.b === id ? e.a : null)
+              if (!p) continue
+              s += p.y + p.h / 2
+              k++
+            }
+            return k ? s / k : 1e9
+          }
+          const follow = ids => (m.F || !pinned ? [...ids].sort((a, b) => bary(a) - bary(b)) : ids)
+          const sceneW = narrow ? W : Math.max(W, fx + fw + rw + P)
           let sceneH = Math.max(H, fy + fh + P + bottomPad)
           if (narrow) {
             if (m.right.length) {
@@ -1510,10 +1751,10 @@
             }
             sceneH += 120 // room for the step bar
           } else {
-            placeSide(m.left, P, fy + head, fy + fh, Math.max(bh, 110))
-            placeSide(m.right, W - P - sw, fy + head, fy + fh, Math.max(bh, 110))
+            placeSide(follow(m.left), P, fy + head, fy + fh, Math.max(g.bh, 110))
+            placeSide(follow(m.right), fx + fw + gapX, fy + head, fy + fh, Math.max(g.bh, 110))
           }
-          return { pos, frame: framed ? { x: fx, y: fy, w: fw, h: fh } : null, W, H: sceneH }
+          return { pos, frame: framed ? { x: fx, y: fy, w: fw, h: fh } : null, W: sceneW, H: sceneH }
         }
 
         // ── drawing ───────────────────────────────────────────────
@@ -1575,6 +1816,8 @@
             .map(([k, n]) => (n > 1 ? `${k} ×${n}` : k))
             .join(', ')
         }
+        const labelHtml = (e, txt, xy, cls) =>
+          `<span class="elabel${cls}" data-a="${esc(e.a)}" data-b="${esc(e.b)}" style="left:${xy[0]}px;top:${xy[1]}px" title="${esc(e.rels.map(r => `${r.kind}: ${r.label || ''}`).join('\n'))}">${esc(txt)}</span>`
         const short = (s, max) => (s.length > max ? s.slice(0, max - 1) + '…' : s)
         const STYLE = { reads: 'dash', writes: '', emits: 'dot', triggers: 'dot', uses: 'dash' }
 
@@ -1609,6 +1852,9 @@
           const rects = [...L.pos.values()].map(p => ({ x: p.x - 4, y: p.y - 4, w: p.w + 8, h: p.h + 8 }))
           if (L.frame) rects.push({ x: L.frame.x, y: L.frame.y, w: L.frame.w, h: 42 })
           const wide = W >= 640
+          // a busy scene keeps its labels for the hovered card's wires (see light())
+          const quiet = wide && HOVER.matches && m.edges.length > QUIET_AT,
+            wires = []
           // the journey's active wire goes first, so its label gets the best spot
           if (hot && hot.a && hot.b && hot.a !== hot.b && L.pos.get(hot.a) && L.pos.get(hot.b)) {
             const w = wire(L.pos.get(hot.a), L.pos.get(hot.b), 0)
@@ -1626,22 +1872,22 @@
             const isHot = hot && ((e.a === hot.a && e.b === hot.b) || (e.a === hot.b && e.b === hot.a))
             const w = wire(A, B, seen.has(e.b + '>' + e.a) ? 14 : 0)
             const cls = e.rels.length === 1 ? STYLE[e.rels[0].kind] || '' : ''
-            svg += `<g class="${hot ? 'dim' : ''}"><path class="${cls}" d="${w.d}" marker-end="url(#ah)"><title>${esc(e.rels.map(r => `${r.kind}: ${r.label || ''}`).join('\n'))}</title></path><circle cx="${w.ax}" cy="${w.ay}" r="3.5"/></g>`
-            const txt = short(edgeLabel(e), 34),
-              xy = !isHot && placeLabel(w, pill(txt), rects, taken)
-            if (xy)
-              labels.push(
-                `<span class="elabel${hot ? ' dim' : ''}" style="left:${xy[0]}px;top:${xy[1]}px" title="${esc(e.rels.map(r => `${r.kind}: ${r.label || ''}`).join('\n'))}">${esc(txt)}</span>`,
-              )
+            svg += `<g class="${hot ? 'dim' : ''}" data-a="${esc(e.a)}" data-b="${esc(e.b)}"><path class="${cls}" d="${w.d}" marker-end="url(#ah)"><title>${esc(e.rels.map(r => `${r.kind}: ${r.label || ''}`).join('\n'))}</title></path><circle cx="${w.ax}" cy="${w.ay}" r="3.5"/></g>`
+            const txt = short(edgeLabel(e), 34)
+            if (!isHot) wires.push({ e, w, txt })
+            const xy = !isHot && !quiet && placeLabel(w, pill(txt), rects, taken)
+            if (xy) labels.push(labelHtml(e, txt, xy, hot ? ' dim' : ''))
           }
           const defs = `<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1,1L9,5L1,9" fill="none" stroke="#6a62a0" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>
+    <marker id="ahl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1,1L9,5L1,9" fill="none" stroke="#8f6cf7" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>
     <marker id="ahh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1,1L9,5L1,9" fill="none" stroke="#a688ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>`
           const fn = F && N.get(F)
           const frame = L.frame
             ? `<div class="frame" style="left:${L.frame.x}px;top:${L.frame.y}px;width:${L.frame.w}px;height:${L.frame.h}px"><div class="fh k-${esc(fn.kind)}"><i class="dot"></i><b>${esc(fn.title)}</b><span class="chip">${kindName(fn)}</span>${fn.tech ? `<span class="tech">${esc(fn.tech)}</span>` : ''}</div></div>`
             : ''
           const boxes = [...L.pos].map(([id, p]) => boxHtml(id, p)).join('')
-          el.innerHTML = `<div class="canvas" style="width:${L.W}px;height:${L.H}px;zoom:${st.zoom}">${frame}<svg class="wires" width="${L.W}" height="${L.H}">${defs}${svg}${hotSvg}</svg><div class="elabels">${labels.join('')}</div>${boxes}</div>`
+          el.innerHTML = `<div class="canvas" style="width:${L.W}px;height:${L.H}px;zoom:${st.zoom}">${frame}<svg class="wires" width="${L.W}" height="${L.H}">${defs}${svg}${hotSvg}</svg><div class="elabels">${labels.join('')}</div><div class="elabels pop"></div>${boxes}</div>`
+          el._quiet = quiet && { wires, rects, taken }
           if (hot) {
             el.querySelector(`.box[data-id="${CSS.escape(hot.a || '')}"]`)?.classList.add('from')
             el.querySelector(`.box[data-id="${CSS.escape(hot.b || '')}"]`)?.classList.add('ring')
@@ -1659,6 +1905,43 @@
             const lines = Math.min(2, Math.floor((b.clientHeight - sEl.offsetTop - 10) / 17.5))
             if (lines < 1) sEl.style.display = 'none'
             else sEl.style.webkitLineClamp = String(lines)
+          }
+        }
+
+        // ── hover: light up one card's wires, dim the rest ────────
+        const HOVER = matchMedia('(hover: hover)'),
+          QUIET_AT = 8 // more wires than this: labels show only for the hovered card
+        const light = id => {
+          const cv = current && current.querySelector('.canvas')
+          if (!cv || cv._lit === id) return
+          cv._lit = id
+          cv.classList.toggle('lit', !!id)
+          for (const x of cv.querySelectorAll('.on')) x.classList.remove('on')
+          const pop = cv.querySelector('.elabels.pop')
+          if (pop) pop.innerHTML = ''
+          if (!id) return
+          const mine = x => x.dataset.a === id || x.dataset.b === id
+          const near = new Set([id])
+          for (const g of cv.querySelectorAll('.wires g[data-a]'))
+            if (mine(g)) {
+              g.classList.add('on')
+              near.add(g.dataset.a)
+              near.add(g.dataset.b)
+            }
+          for (const l of cv.querySelectorAll('.elabel[data-a]')) if (mine(l)) l.classList.add('on')
+          for (const b of cv.querySelectorAll('.box')) if (near.has(b.dataset.id)) b.classList.add('on')
+          const q = current._quiet
+          if (q && pop) {
+            // place only this card's labels, so each gets a spot near its own wire
+            const taken = [...q.taken]
+            pop.innerHTML = q.wires
+              .filter(x => x.e.a === id || x.e.b === id)
+              .map(x => {
+                // a short wire between neighbours has no clear spot: then the label may cover a card edge
+                const xy = placeLabel(x.w, pill(x.txt), q.rects, taken) || placeLabel(x.w, pill(x.txt), [], taken)
+                return xy ? labelHtml(x.e, x.txt, xy, ' on') : ''
+              })
+              .join('')
           }
         }
 
@@ -1720,7 +2003,14 @@
           const leaf = st.focus && isLeaf(st.focus)
           el.className = 'scene' + (leaf ? ' leaf' : '') + (st.journey ? ' jbar' : '')
           if (leaf) renderLeaf(st.focus, el)
-          else renderGraph(st.focus, el)
+          else {
+            renderGraph(st.focus, el)
+            // a level bigger than the window can be dragged around
+            el.classList.toggle('pan', el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)
+            // a level opens centred, so both side columns peek in (a journey scrolls to its step instead)
+            if (!el._seen && !st.journey) el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2
+            el._seen = true
+          }
         }
 
         // ── camera ────────────────────────────────────────────────
@@ -2086,6 +2376,34 @@
             ev.preventDefault()
             go(N.get(st.focus).parent)
           }
+        })
+        // hover or keyboard focus on a card lights up its wires
+        const onPoint = ev => {
+          const b = ev.target.closest && ev.target.closest('.box')
+          light(b && current && current.contains(b) ? b.dataset.id : null)
+        }
+        stage.addEventListener('mouseover', ev => HOVER.matches && onPoint(ev))
+        stage.addEventListener('mouseleave', () => light(null))
+        stage.addEventListener('focusin', onPoint)
+        stage.addEventListener('focusout', ev => stage.contains(ev.relatedTarget) || light(null))
+        // drag the empty canvas to pan a level bigger than the window
+        let pan = null
+        stage.addEventListener('mousedown', ev => {
+          if (ev.button !== 0 || !current || !current.classList.contains('pan') || !current.contains(ev.target)) return
+          if (ev.target.closest('button, a, input, .elabel')) return
+          pan = { x: ev.clientX, y: ev.clientY, l: current.scrollLeft, t: current.scrollTop, el: current }
+          current.classList.add('panning')
+          ev.preventDefault() // no text selection while dragging
+        })
+        addEventListener('mousemove', ev => {
+          if (!pan) return
+          pan.el.scrollLeft = pan.l - (ev.clientX - pan.x)
+          pan.el.scrollTop = pan.t - (ev.clientY - pan.y)
+        })
+        addEventListener('mouseup', () => {
+          if (!pan) return
+          pan.el.classList.remove('panning')
+          pan = null
         })
         // pinch / ctrl+wheel zooms the canvas
         stage.addEventListener(

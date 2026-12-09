@@ -27,11 +27,11 @@ A folder `x/` must sit next to `x.yaml`. Any other file in `nodes/` is an error.
 ```yaml
 title: Shop # required, shown in the header
 summary: Sells things online # one line
-order: [user, shop, stripe] # optional: left-to-right order of top-level boxes
+order: [user, shop, stripe] # optional: pins the order of top-level boxes (omit it: the viewer arranges them by their wires)
 journeyOrder: [checkout, refund] # optional: order in the Journeys sidebar tab
 ```
 
-Unlisted nodes and journeys come after the listed ones, in alphabetical order.
+Unlisted nodes and journeys come after the listed ones, in alphabetical order. Leave `order` out unless the user wants a fixed layout: without it the viewer places each level's boxes so the wires stay short, run top to bottom and cross as little as possible, with stores, tables and queues in the bottom row.
 
 ## Node file (`nodes/…/<id>.yaml`)
 
@@ -45,7 +45,7 @@ description: | # optional markdown: paragraphs, - lists, `code`, **bold**
   Validates the cart and inserts a **pending** order.
 tech: Node.js, Fastify # optional
 status: planned # optional: planned | deprecated  (dashed border, chip)
-order: [validate, insert] # optional: grid order of this node's children
+order: [validate, insert] # optional: pins the grid order of this node's children (omit it: arranged by their wires)
 relations: # this node's OUTGOING edges
   - { to: shop.db.orders, kind: writes, label: INSERT pending order }
   - { to: shop.fulfillment, kind: triggers, label: start }
