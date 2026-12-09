@@ -1,0 +1,5 @@
+kind: external
+title: GitHub
+summary: Hosts the repo the installer downloads from
+description: Not published yet. Until then, install from a checkout.
+status: planned

@@ -1,0 +1,10 @@
+title: Draft a design from a prompt
+actor: developer
+steps:
+  - { from: developer, to: claude, label: '"Design a todo app"' }
+  - { from: claude, to: skill.instructions, label: follows the playbook }
+  - { from: claude, to: skill.cli, label: init + serve }
+  - { from: claude, to: designFolder, label: writes the overview and journeys }
+  - { from: skill.cli, to: designFolder, label: rebuilds on save }
+  - { from: skill.viewer, to: skill.cli, label: reloads the page, back: true }
+  - { from: developer, to: skill.viewer, label: clicks in to zoom }

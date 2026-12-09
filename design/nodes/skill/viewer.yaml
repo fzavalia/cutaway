@@ -1,0 +1,7 @@
+kind: component
+title: Viewer
+summary: Zoomable levels, code pages and guided journeys in one HTML file
+description: Every zoom level comes from the folder nesting; relations roll up per level. In the live preview it reloads on each save and keeps your place.
+tech: vanilla JS, SVG, CSS
+relations:
+  - { to: skill.cli, kind: calls, label: listens for reloads }

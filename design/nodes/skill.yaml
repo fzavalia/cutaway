@@ -1,0 +1,5 @@
+kind: system
+title: fz-app-designer skill
+summary: What gets installed in ~/.claude/skills — instructions, CLI, viewer
+description: Needs only Node 20+. The CLI is one bundled file and the viewer is one HTML file with no framework.
+tech: Node.js 20+, vanilla JS

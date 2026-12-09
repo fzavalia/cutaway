@@ -1,0 +1,3 @@
+kind: external
+title: npm packages
+summary: esbuild, yaml and prettier (development only)
