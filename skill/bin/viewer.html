@@ -411,22 +411,6 @@
         background: var(--panel);
         box-shadow: 0 0 0 2px var(--ink);
       }
-      .stabs small {
-        display: inline-grid;
-        place-items: center;
-        box-sizing: border-box;
-        min-width: 20px;
-        height: 20px;
-        font-size: 11px;
-        font-weight: 700;
-        line-height: 1;
-        font-variant-numeric: tabular-nums;
-        padding: 0 5px;
-        border-radius: 99px;
-        background: var(--pink);
-        color: var(--ink);
-        border: 1.5px solid var(--ink);
-      }
       .spane {
         flex: 1;
         overflow: auto;
@@ -1358,7 +1342,7 @@
             <i data-ic="layers"></i>Explore
           </button>
           <button role="tab" data-side="journeys" aria-selected="false" aria-controls="pjourneys">
-            <i data-ic="route"></i>Journeys<small id="jcount"></small>
+            <i data-ic="route"></i>Journeys
           </button>
         </div>
         <div class="spane" id="pexplore" role="tabpanel"></div>
@@ -2253,7 +2237,6 @@
         document.title = D.title || document.title
         $('stats').textContent =
           `${N.size} nodes · ${RELS.length} relations · ${JOURNEYS.length} journey${JOURNEYS.length === 1 ? '' : 's'}`
-        $('jcount').textContent = JOURNEYS.length || ''
 
         const paintZoom = () => {
           $('zreset').textContent = Math.round(st.zoom * 100) + '%'
