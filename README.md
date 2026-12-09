@@ -29,9 +29,10 @@ Claude asks two or three questions and runs `init`. It starts the live preview a
 
 In the viewer:
 
-- click a box to zoom in; use the breadcrumbs or `Esc` to zoom out;
-- `/` jumps to any node;
-- the journeys bar runs a guided tour, with `←`/`→` to step through it;
+- click a card to zoom in; use the back button, the breadcrumbs or `Esc` to zoom out;
+- the sidebar's **Explore** tab is an outline of every node; `/` jumps to any node;
+- the **Journeys** tab runs a guided tour, with Previous/Next step or `←`/`→` to step through it;
+- `+`/`-`/`0` (or pinch) zoom the canvas;
 - every view has a link (`#shop-api-createOrder`, `#journey-checkout-3`).
 
 ## The design folder

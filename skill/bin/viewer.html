@@ -6,40 +6,46 @@
     <title>Zoomable architecture viewer</title>
     <meta
       name="claude:search"
-      content="An interactive architecture viewer: start at one system overview, click a box to zoom into its components, then into endpoints, and finally into pseudocode and code snippets. Guided journeys step through a flow and zoom to each step. It looks like a dark navy blueprint with coloured boxes and labelled arrows, like a zoomable C4 diagram."
+      content="An interactive architecture viewer: start at one system overview, click a card to zoom into its components, then into endpoints, and finally into pseudocode and code snippets. Guided journeys step through a flow and zoom to each step. A dark violet app shell with a sidebar of nodes and journeys, a dot-grid canvas of cards joined by labelled wires, and floating step and zoom controls."
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800&family=Red+Hat+Mono:wght@400;500&family=Red+Hat+Text:wght@400;500;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap"
     />
     <style>
       /* VOICE work: a technical tool for designing an app with colleagues
-   IDEA a blueprint you can zoom into, like a map that reveals streets, then houses, then floor plans
-   PICTURE the canvas itself: boxes for this level, faded neighbours at the sides, labelled wires, code at the bottom level
-   COLOUR navy ground #0b1433 in both themes; blue systems, teal components, yellow endpoints, red #e8452c for the journey path
-   TYPE Red Hat Display 800 for titles, Red Hat Text for body, Red Hat Mono for code
-   LAYOUT header with title and breadcrumb, full-bleed canvas, journeys bar at the bottom; journey steps open as a side panel (bottom sheet on phones) */
+   IDEA a flow editor you can zoom into: a map that reveals systems, then components, then endpoints, then code
+   PICTURE the canvas: dark cards on a dot grid, wires with violet pill labels, the active step glowing violet
+   COLOUR near-black violet ground; one violet accent for focus, journeys and primary actions; small kind dots for node types
+   TYPE Manrope for UI, JetBrains Mono for code
+   LAYOUT top bar with breadcrumbs, page header with back button, sidebar (Explore / Journeys) + canvas with floating step bar and zoom control; sidebar becomes a bottom sheet on phones */
       :root {
         color-scheme: dark;
-        --bg: #0b1433;
-        --panel: #111c45;
-        --panel2: #16235a;
-        --ink: #eef1ff;
-        --mute: #a9b3dc;
-        --line: #2c3c80;
-        --wire: #7f90d8;
-        --hot: #e8452c;
-        --k-system: #6f80f5;
-        --k-component: #4fc1c6;
-        --k-leaf: #f7e463;
-        --k-store: #c2b5ff;
-        --k-actor: #eef1ff;
-        --k-external: #8a93b8;
-      }
-      :root[data-theme='light'],
-      :root[data-theme='dark'] {
-        color-scheme: dark;
+        --bg: #0d0b18;
+        --surface: #121022;
+        --panel: #19162b;
+        --panel2: #211d38;
+        --panel3: #2a2546;
+        --ink: #f3f1fb;
+        --mute: #9b96b8;
+        --faint: #6d6890;
+        --line: #26223d;
+        --line2: #342f52;
+        --dots: #2a2643;
+        --wire: #4d4778;
+        --accent: #8f6cf7;
+        --accent-hi: #a688ff;
+        --accent-ink: #cbbcff;
+        --accent-soft: rgba(143, 108, 247, 0.14);
+        --accent-line: rgba(143, 108, 247, 0.55);
+        --k-system: #a78bfa;
+        --k-component: #5eead4;
+        --k-leaf: #fcd34d;
+        --k-store: #f0abfc;
+        --k-actor: #e5e7eb;
+        --k-external: #94a3b8;
+        --r: 12px;
       }
       * {
         box-sizing: border-box;
@@ -54,234 +60,248 @@
         background: var(--bg);
         color: var(--ink);
         font:
-          16px/1.5 'Red Hat Text',
+          14px/1.5 'Manrope',
           system-ui,
           sans-serif;
         display: grid;
-        grid-template-rows: auto minmax(0, 1fr) auto;
+        grid-template-rows: auto auto minmax(0, 1fr);
+        grid-template-columns: minmax(0, 1fr);
         overflow: hidden;
+        -webkit-font-smoothing: antialiased;
       }
       button {
         font: inherit;
         color: inherit;
       }
-      header {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: baseline;
-        gap: 6px 20px;
-        padding: 14px max(2vw, 16px) 10px;
-        border-bottom: 1px solid var(--line);
-      }
-      h1 {
-        font:
-          800 clamp(22px, 2.6vw, 32px)/1.05 'Red Hat Display',
-          system-ui,
-          sans-serif;
-        letter-spacing: -0.02em;
-        margin: 0;
-      }
-      .crumbs {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 2px;
-        font-size: 15px;
-      }
-      .crumbs button {
-        background: none;
-        border: 0;
-        padding: 6px 8px;
-        border-radius: 6px;
-        cursor: pointer;
-        color: var(--mute);
-      }
-      .crumbs button:hover {
-        background: var(--panel2);
-        color: var(--ink);
-      }
-      .crumbs button[aria-current] {
-        color: var(--ink);
-        font-weight: 700;
-      }
-      .crumbs span {
-        color: var(--line);
-      }
-      .hint {
-        margin-left: auto;
-        font-size: 13px;
-        color: var(--mute);
-      }
-      main {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        min-height: 0;
-      }
-      #stage {
-        position: relative;
-        overflow: hidden;
-        min-height: 0;
-      }
-      .scene {
-        position: absolute;
-        inset: 0;
-        overflow: auto;
-        transform-origin: 0 0;
-      }
-      .canvas {
-        position: relative;
-      }
-      .wires {
-        position: absolute;
-        left: 0;
-        top: 0;
-        pointer-events: none;
-        overflow: visible;
-      }
-      .wires path {
+      svg.i {
+        width: 16px;
+        height: 16px;
+        flex: none;
         fill: none;
-        stroke: var(--wire);
-        stroke-width: 1.5;
-        opacity: 0.8;
-      }
-      .wires path.dash {
-        stroke-dasharray: 5 5;
-      }
-      .wires path.dot {
-        stroke-dasharray: 1.5 4;
+        stroke: currentColor;
+        stroke-width: 2;
         stroke-linecap: round;
-      }
-      .wires path.hot {
-        stroke: var(--hot);
-        stroke-width: 3;
-        opacity: 1;
-      }
-      .wires path.dim {
-        opacity: 0.25;
-      }
-      .wires text {
-        font-size: 13px;
-        fill: var(--mute);
-        paint-order: stroke;
-        stroke: var(--bg);
-        stroke-width: 5px;
         stroke-linejoin: round;
       }
-      .wires text.hot {
-        fill: #ffd2c9;
-        font-weight: 700;
+      :focus-visible {
+        outline: 2px solid var(--accent-hi);
+        outline-offset: 2px;
       }
-      .frame {
-        position: absolute;
-        border: 1px solid var(--line);
-        border-radius: 18px;
-        background: color-mix(in srgb, var(--panel) 55%, transparent);
-      }
-      .frame .fh {
-        position: absolute;
-        left: 18px;
-        right: 18px;
-        top: 12px;
+
+      /* ── top bar ─────────────────────────────────────────── */
+      .top {
         display: flex;
-        gap: 4px 10px;
-        align-items: baseline;
-        flex-wrap: wrap;
+        align-items: center;
+        gap: 16px;
+        padding: 10px max(2vw, 16px) 0;
+        background: var(--surface);
       }
-      .frame .fh .fs {
-        flex-basis: 100%;
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 6px 14px 6px 6px;
+        border-radius: 10px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        font-weight: 700;
+        flex: none;
+        max-width: 40vw;
+      }
+      .brand span:last-child {
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
       }
-      .frame .fh b {
-        font:
-          800 19px/1.1 'Red Hat Display',
-          sans-serif;
+      .logo {
+        display: grid;
+        place-items: center;
+        width: 26px;
+        height: 26px;
+        border-radius: 7px;
+        background: linear-gradient(135deg, var(--accent-hi), #5b3fd0);
+        color: #fff;
+        flex: none;
       }
-      .frame .fh span {
+      .logo svg.i {
+        width: 15px;
+        height: 15px;
+      }
+      .stats {
+        margin-left: auto;
+        color: var(--faint);
         font-size: 13px;
-        color: var(--mute);
+        white-space: nowrap;
       }
-      .box {
-        position: absolute;
+      .crumbs {
+        flex: 1;
         display: flex;
-        flex-direction: column;
+        align-items: stretch;
         gap: 2px;
-        text-align: left;
-        padding: 10px 12px;
-        border-radius: 12px;
-        border: 1.5px solid var(--kc);
-        background: var(--panel);
-        cursor: pointer;
-        overflow: hidden;
-        transition:
-          background 0.15s,
-          box-shadow 0.15s;
+        overflow-x: auto;
+        scrollbar-width: none;
+        align-self: stretch;
+        margin-top: -10px;
+        padding-top: 10px;
       }
-      .box:hover {
+      .crumbs button,
+      .crumbs .sep {
+        flex: none;
+      }
+      .crumbs button {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        background: none;
+        border: 0;
+        border-bottom: 2px solid transparent;
+        padding: 10px 10px 12px;
+        cursor: pointer;
+        color: var(--mute);
+        font-weight: 500;
+        white-space: nowrap;
+      }
+      .crumbs button:hover {
+        color: var(--ink);
+      }
+      .crumbs button[aria-current] {
+        color: var(--ink);
+        font-weight: 600;
+        border-bottom-color: var(--accent);
+      }
+      .crumbs .sep {
+        display: flex;
+        align-items: center;
+        color: var(--faint);
+        padding-bottom: 2px;
+      }
+      .crumbs .sep svg.i {
+        width: 14px;
+        height: 14px;
+      }
+
+      /* ── page header ─────────────────────────────────────── */
+      .ph {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 14px max(2vw, 16px);
+        background: var(--surface);
+        border-top: 1px solid var(--line);
+        border-bottom: 1px solid var(--line);
+      }
+      .iconbtn {
+        display: grid;
+        place-items: center;
+        width: 36px;
+        height: 36px;
+        flex: none;
+        border-radius: 9px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        color: var(--accent-ink);
+        cursor: pointer;
+      }
+      .iconbtn:hover:not(:disabled) {
         background: var(--panel2);
       }
-      .box:focus-visible,
-      .crumbs button:focus-visible,
-      .jb button:focus-visible,
-      .panel button:focus-visible,
-      .tabs button:focus-visible,
-      .link:focus-visible {
-        outline: 2px solid var(--k-leaf);
-        outline-offset: 2px;
+      .iconbtn:disabled {
+        color: var(--faint);
+        cursor: default;
+        opacity: 0.6;
       }
-      .box.ctx {
-        opacity: 0.72;
-        border-style: solid;
-        background: transparent;
+      .pt {
+        flex: 1;
       }
-      .box.ctx:hover {
-        opacity: 1;
+      .pt h1 {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 16px;
+        font-weight: 700;
+        line-height: 1.3;
+        margin: 0;
+        letter-spacing: -0.01em;
       }
-      .box.planned {
-        border-style: dashed;
-      }
-      .box.ring {
-        box-shadow: 0 0 0 3px var(--hot);
-        opacity: 1;
-      }
-      .box > * {
-        flex: none;
-      }
-      .box .k {
-        font-size: 13px;
-        color: var(--kc);
-      }
-      .box b {
-        font:
-          700 16px/1.2 'Red Hat Display',
-          sans-serif;
-        display: -webkit-box;
-        -webkit-line-clamp: 3;
-        -webkit-box-orient: vertical;
+      .pt h1 span:first-child {
+        white-space: nowrap;
         overflow: hidden;
-        overflow-wrap: anywhere;
+        text-overflow: ellipsis;
       }
-      .box b.long {
-        font-size: 14px;
-      }
-      .frame .fh {
-        z-index: 1;
-      }
-      .box .s {
-        flex: none;
-        font-size: 13px;
-        line-height: 1.35;
+      .pt p {
+        margin: 2px 0 0;
         color: var(--mute);
-        display: -webkit-box;
-        -webkit-line-clamp: 2;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
-      }
-      .box .m {
-        margin-top: auto;
         font-size: 13px;
-        color: var(--kc);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: 36px;
+        padding: 0 16px;
+        border-radius: 10px;
+        border: 1px solid var(--line2);
+        background: var(--panel2);
+        cursor: pointer;
+        font-weight: 600;
+        white-space: nowrap;
+        flex: none;
+      }
+      .btn:hover:not(:disabled) {
+        background: var(--panel3);
+      }
+      .btn.primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #fff;
+      }
+      .btn.primary:hover:not(:disabled) {
+        background: var(--accent-hi);
+      }
+      .btn:disabled {
+        background: var(--panel);
+        border-color: var(--line);
+        color: var(--faint);
+        cursor: default;
+      }
+      kbd {
+        font:
+          500 11px 'JetBrains Mono',
+          monospace;
+        border: 1px solid currentColor;
+        border-radius: 4px;
+        padding: 0 5px;
+        opacity: 0.75;
+      }
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        font-weight: 600;
+        padding: 2px 9px;
+        border-radius: 99px;
+        background: var(--panel2);
+        border: 1px solid var(--line2);
+        color: var(--mute);
+        white-space: nowrap;
+        flex: none;
+      }
+      .chip.plan {
+        border-style: dashed;
+        color: #ffc4b8;
+      }
+      .dot {
+        display: inline-block;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--kc, var(--mute));
+        flex: none;
       }
       .k-system {
         --kc: var(--k-system);
@@ -307,18 +327,573 @@
       .k-external {
         --kc: var(--k-external);
       }
-      .chip {
-        display: inline-block;
-        font-size: 13px;
-        padding: 1px 8px;
-        border-radius: 99px;
-        border: 1px solid var(--kc, var(--line));
-        color: var(--kc, var(--mute));
+
+      /* ── main: sidebar + canvas ──────────────────────────── */
+      main {
+        display: grid;
+        grid-template-columns: 280px minmax(0, 1fr);
+        min-height: 0;
       }
-      .chip.plan {
-        --kc: #ffb4a6;
+      .side {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        background: var(--surface);
+        border-right: 1px solid var(--line);
+      }
+      .stabs {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        padding: 8px 16px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .stabs button {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        background: none;
+        border: 0;
+        border-bottom: 2px solid transparent;
+        padding: 10px 6px 11px;
+        cursor: pointer;
+        color: var(--mute);
+        font-weight: 600;
+      }
+      .stabs button[aria-selected='true'] {
+        color: var(--ink);
+        border-bottom-color: var(--accent);
+      }
+      .stabs small {
+        font-size: 11px;
+        font-weight: 700;
+        padding: 0 6px;
+        border-radius: 99px;
+        background: var(--panel2);
+        color: var(--mute);
+      }
+      .spane {
+        flex: 1;
+        overflow: auto;
+        padding: 14px 12px 20px;
+      }
+      .spane[hidden] {
+        display: none;
+      }
+      .slabel {
+        margin: 2px 6px 10px;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--faint);
+      }
+      /* tree */
+      .tree {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        gap: 2px;
+      }
+      .ti {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        width: 100%;
+        min-height: 36px;
+        padding: 6px 10px 6px calc(10px + var(--d, 0) * 16px);
+        background: none;
+        border: 1px solid transparent;
+        border-radius: 9px;
+        cursor: pointer;
+        text-align: left;
+        color: var(--mute);
+      }
+      .ti:hover {
+        background: var(--panel);
+        color: var(--ink);
+      }
+      .ti .t {
+        flex: 1;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .ti small {
+        font-size: 11px;
+        color: var(--faint);
+      }
+      .ti.open {
+        color: var(--ink);
+      }
+      .ti[aria-current] {
+        background: var(--accent-soft);
+        border-color: var(--accent-line);
+        color: var(--ink);
+        font-weight: 600;
+      }
+      /* journeys */
+      .jlist {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        gap: 8px;
+      }
+      .jcard {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 4px 12px;
+        width: 100%;
+        padding: 12px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: var(--r);
+        cursor: pointer;
+        text-align: left;
+      }
+      .jcard:hover {
+        border-color: var(--line2);
+        background: var(--panel2);
+      }
+      .jcard .ji {
+        display: grid;
+        place-items: center;
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        background: var(--accent-soft);
+        color: var(--accent-ink);
+        grid-row: span 2;
+      }
+      .jcard b {
+        font-weight: 600;
+      }
+      .jcard small {
+        color: var(--mute);
+        font-size: 12px;
+        grid-column: 2;
+      }
+      .jcard > svg.i:last-child {
+        grid-row: 1 / span 2;
+        grid-column: 3;
+        color: var(--faint);
+      }
+      .jhead {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: 0 0 14px;
+      }
+      .jhead .iconbtn {
+        width: 32px;
+        height: 32px;
+      }
+      .jhead b {
+        font-weight: 700;
+        flex: 1;
+      }
+      .steps {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        gap: 8px;
+      }
+      .step {
+        display: grid;
+        grid-template-columns: 24px minmax(0, 1fr);
+        gap: 2px 10px;
+        width: 100%;
+        padding: 10px 12px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        cursor: pointer;
+        text-align: left;
+      }
+      .step:hover {
+        border-color: var(--line2);
+      }
+      .step .n {
+        display: grid;
+        place-items: center;
+        width: 22px;
+        height: 22px;
+        border-radius: 6px;
+        background: var(--panel3);
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--mute);
+        grid-row: span 2;
+      }
+      .step .l {
+        font-weight: 500;
+        overflow-wrap: anywhere;
+      }
+      .step small {
+        color: var(--faint);
+        font-size: 12px;
+        grid-column: 2;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .step.done .n {
+        color: var(--accent-ink);
+      }
+      .step[aria-current] {
+        border-color: var(--accent);
+        background: var(--accent-soft);
+        box-shadow: 0 0 0 3px rgba(143, 108, 247, 0.12);
+      }
+      .step[aria-current] .n {
+        background: var(--accent);
+        color: #fff;
+      }
+      .muted {
+        color: var(--mute);
+        font-size: 13px;
+        margin: 6px;
+      }
+
+      /* ── canvas ──────────────────────────────────────────── */
+      .cwrap {
+        position: relative;
+        min-height: 0;
+        background-color: var(--bg);
+        background-image: radial-gradient(circle, var(--dots) 1.2px, transparent 1.3px);
+        background-size: 22px 22px;
+        background-position: 11px 11px;
+      }
+      #stage {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+      }
+      .scene {
+        position: absolute;
+        inset: 0;
+        overflow: auto;
+        transform-origin: 0 0;
+      }
+      .scene.leaf {
+        background: var(--bg);
+      }
+      .scene.jbar .detail {
+        padding-bottom: 150px; /* clear the floating step bar */
+      }
+      .canvas {
+        position: relative;
+        margin: 0 auto;
+      }
+      .wires {
+        position: absolute;
+        left: 0;
+        top: 0;
+        pointer-events: none;
+        overflow: visible;
+      }
+      .elabels {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+      }
+      .wires path {
+        fill: none;
+        stroke: var(--wire);
+        stroke-width: 1.5;
+      }
+      .wires path.dash {
+        stroke-dasharray: 5 5;
+      }
+      .wires path.dot {
+        stroke-dasharray: 1.5 5;
+        stroke-linecap: round;
+      }
+      .wires path.hot {
+        stroke: var(--accent-hi);
+        stroke-width: 2;
+        filter: drop-shadow(0 0 6px rgba(143, 108, 247, 0.6));
+      }
+      .wires .dim {
+        opacity: 0.3;
+      }
+      .wires circle {
+        fill: var(--bg);
+        stroke: var(--wire);
+        stroke-width: 1.5;
+      }
+      .wires circle.hot {
+        fill: var(--accent-ink);
+        stroke: var(--accent);
+      }
+      .elabel {
+        position: absolute;
+        transform: translate(-50%, -50%);
+        width: max-content;
+        max-width: 240px;
+        padding: 3px 9px;
+        border-radius: 7px;
+        background: var(--panel);
+        border: 1px solid var(--line2);
+        color: var(--mute);
+        font-size: 12px;
+        font-weight: 600;
+        line-height: 1.4;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        pointer-events: auto;
+      }
+      .elabel.dim {
+        opacity: 0.35;
+      }
+      .elabel.hot {
+        background: #1f1840;
+        border-color: var(--accent-line);
+        color: var(--accent-ink);
+        white-space: normal;
+        max-width: 260px;
+        text-align: left;
+        z-index: 2;
+        pointer-events: none; /* it may sit over a card when no clear spot exists */
+      }
+      .frame {
+        position: absolute;
+        border: 1px dashed var(--line2);
+        border-radius: 18px;
+        background: rgba(255, 255, 255, 0.012);
+      }
+      .frame .fh {
+        position: absolute;
+        left: 18px;
+        right: 18px;
+        top: 12px;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        z-index: 1;
+      }
+      .frame .fh b {
+        flex: none;
+        max-width: 45%;
+        font-weight: 700;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .frame .fh .tech {
+        font-size: 12px;
+        color: var(--faint);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .box {
+        position: absolute;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        text-align: left;
+        padding: 12px 14px;
+        border-radius: var(--r);
+        border: 1px solid var(--line2);
+        background: var(--panel);
+        cursor: pointer;
+        overflow: hidden;
+        box-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset;
+        transition:
+          background 0.15s,
+          border-color 0.15s,
+          box-shadow 0.15s;
+      }
+      .box:hover {
+        background: var(--panel2);
+        border-color: #4a4370;
+      }
+      .box > * {
+        flex: none;
+      }
+      .box .k {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 11.5px;
+        font-weight: 600;
+        color: var(--mute);
+        padding-right: 48px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .box b {
+        font-size: 14px;
+        font-weight: 700;
+        line-height: 1.3;
+        display: -webkit-box;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        overflow-wrap: anywhere;
+      }
+      .box b.long {
+        font-size: 13px;
+      }
+      .box .s {
+        font-size: 12.5px;
+        line-height: 1.4;
+        color: var(--mute);
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+      .box .badge {
+        position: absolute;
+        top: 9px;
+        right: 9px;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        padding: 2px 7px;
+        border-radius: 7px;
+        background: var(--panel3);
+        color: var(--mute);
+        font-size: 11.5px;
+        font-weight: 700;
+      }
+      .box .badge svg.i {
+        width: 13px;
+        height: 13px;
+      }
+      .box:hover .badge {
+        color: var(--accent-ink);
+      }
+      .box.ctx {
+        background: rgba(25, 22, 43, 0.55);
+        border-style: dashed;
+        opacity: 0.8;
+      }
+      .box.ctx:hover {
+        opacity: 1;
+      }
+      .box.planned {
         border-style: dashed;
       }
+      .box.from {
+        border-color: var(--accent-line);
+        opacity: 1;
+      }
+      .box.ring {
+        border: 2px solid var(--accent-hi);
+        padding: 11px 13px;
+        background: #1d1736;
+        box-shadow:
+          0 0 0 4px rgba(143, 108, 247, 0.18),
+          0 8px 30px rgba(143, 108, 247, 0.25);
+        opacity: 1;
+      }
+      .box.ring .badge {
+        top: 8px;
+        right: 8px;
+      }
+
+      /* floating controls */
+      .stepbar {
+        position: absolute;
+        left: 50%;
+        bottom: 20px;
+        transform: translateX(-50%);
+        display: grid;
+        grid-template-columns: auto auto;
+        gap: 10px;
+        padding: 12px;
+        width: max-content;
+        max-width: calc(100% - 32px);
+        background: rgba(25, 22, 43, 0.92);
+        border: 1px solid var(--line2);
+        border-radius: 14px;
+        box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+        backdrop-filter: blur(8px);
+        z-index: 5;
+      }
+      .stepbar[hidden] {
+        display: none;
+      }
+      .stepbar .btn {
+        min-width: 140px;
+      }
+      .stepbar p {
+        grid-column: 1 / -1;
+        margin: 0;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 13px;
+        color: var(--mute);
+        max-width: 300px;
+      }
+      .stepbar p b {
+        color: var(--accent-ink);
+        font-weight: 700;
+        white-space: nowrap;
+      }
+      .stepbar p span {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .zoomctl {
+        position: absolute;
+        right: 20px;
+        bottom: 20px;
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        padding: 4px;
+        background: rgba(25, 22, 43, 0.92);
+        border: 1px solid var(--line2);
+        border-radius: 12px;
+        z-index: 5;
+      }
+      .zoomctl[hidden] {
+        display: none;
+      }
+      .zoomctl button {
+        display: grid;
+        place-items: center;
+        min-width: 34px;
+        height: 32px;
+        padding: 0 6px;
+        background: none;
+        border: 0;
+        border-radius: 8px;
+        cursor: pointer;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .zoomctl button:hover {
+        background: var(--panel2);
+      }
+      .zoomctl #zreset {
+        min-width: 52px;
+      }
+      .hint {
+        position: absolute;
+        left: 20px;
+        bottom: 26px;
+        font-size: 12px;
+        color: var(--faint);
+        z-index: 4;
+        pointer-events: none;
+      }
+      .hint kbd {
+        margin: 0 2px;
+      }
+
       /* leaf detail: the code level */
       .detail {
         display: grid;
@@ -326,16 +901,8 @@
         grid-template-areas: 'h c' 'r c';
         grid-template-rows: auto 1fr;
         gap: 0 28px;
-        padding: 24px max(2vw, 16px) 40px;
+        padding: 28px max(2vw, 20px) 48px;
         max-width: 1400px;
-      }
-      .detail h2 {
-        font:
-          800 clamp(24px, 3vw, 34px)/1.05 'Red Hat Display',
-          sans-serif;
-        letter-spacing: -0.02em;
-        margin: 8px 0 6px;
-        overflow-wrap: anywhere;
       }
       .detail .meta {
         display: flex;
@@ -343,9 +910,17 @@
         gap: 6px;
         align-items: center;
       }
+      .detail h2 {
+        font-size: clamp(22px, 2.4vw, 28px);
+        font-weight: 800;
+        line-height: 1.15;
+        letter-spacing: -0.02em;
+        margin: 14px 0 6px;
+        overflow-wrap: anywhere;
+      }
       .detail .lead {
-        font-size: 17px;
-        margin: 4px 0 12px;
+        font-size: 15px;
+        margin: 0 0 12px;
       }
       .detail .desc {
         color: var(--mute);
@@ -354,44 +929,54 @@
       .detail .desc code,
       .detail li code {
         font:
-          14px 'Red Hat Mono',
+          12.5px 'JetBrains Mono',
           monospace;
-        color: var(--ink);
+        color: var(--accent-ink);
         background: var(--panel2);
         padding: 1px 5px;
-        border-radius: 4px;
+        border-radius: 5px;
       }
       .detail h3 {
-        font:
-          700 15px/1.2 'Red Hat Display',
-          sans-serif;
-        margin: 20px 0 6px;
-        color: var(--mute);
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        margin: 24px 0 8px;
+        color: var(--faint);
       }
       .rels {
         list-style: none;
         padding: 0;
         margin: 0;
         display: grid;
-        gap: 4px;
+        gap: 6px;
       }
-      .link {
-        background: none;
-        border: 0;
-        padding: 4px 0;
+      .rel {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        align-items: center;
+        gap: 1px 10px;
+        width: 100%;
+        padding: 9px 12px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 10px;
         cursor: pointer;
-        color: var(--ink);
         text-align: left;
-        text-decoration: underline;
-        text-decoration-color: var(--line);
-        text-underline-offset: 3px;
       }
-      .link:hover {
-        text-decoration-color: var(--ink);
+      .rel:hover {
+        border-color: var(--accent-line);
       }
-      .rels small {
+      .rel .dot {
+        grid-row: span 2;
+      }
+      .rel b {
+        font-weight: 600;
+      }
+      .rel small {
         color: var(--mute);
-        font-size: 13px;
+        font-size: 12px;
+        grid-column: 2;
       }
       .dh {
         grid-area: h;
@@ -403,8 +988,8 @@
         grid-area: c;
       }
       .code {
-        background: #070d24;
-        border: 1px solid var(--line);
+        background: #0a0914;
+        border: 1px solid var(--line2);
         border-radius: 14px;
         overflow: hidden;
         align-self: start;
@@ -412,211 +997,88 @@
       .tabs {
         display: flex;
         align-items: center;
-        gap: 4px;
+        gap: 6px;
         padding: 8px;
         border-bottom: 1px solid var(--line);
+        background: var(--panel);
       }
-      .tabs button {
+      .tabs [role='tab'] {
         background: none;
         border: 0;
-        padding: 8px 14px;
+        padding: 6px 14px;
         border-radius: 8px;
         cursor: pointer;
         color: var(--mute);
-        min-height: 40px;
+        font-weight: 600;
+        min-height: 34px;
       }
-      .tabs button[aria-selected='true'] {
-        background: var(--panel2);
+      .tabs [role='tab'][aria-selected='true'] {
+        background: var(--panel3);
         color: var(--ink);
-        font-weight: 700;
+      }
+      .tabs [role='tab']:disabled {
+        opacity: 0.4;
+        cursor: default;
       }
       .tabs .lang {
         margin-left: auto;
-        font-size: 13px;
-        color: var(--mute);
+        font:
+          12px 'JetBrains Mono',
+          monospace;
+        color: var(--faint);
       }
-      .tabs .copy {
-        border: 1px solid var(--line);
+      .tabs .btn {
+        min-height: 32px;
+        padding: 0 12px;
+        font-size: 13px;
       }
       pre {
         margin: 0;
-        padding: 16px 18px;
+        padding: 18px 20px;
         overflow: auto;
-        max-height: 68vh;
+        max-height: 70vh;
         font:
-          14px/1.55 'Red Hat Mono',
+          13px/1.65 'JetBrains Mono',
           ui-monospace,
           monospace;
         tab-size: 2;
+        color: #ddd8f5;
       }
       .empty {
         padding: 22px;
         color: var(--mute);
       }
-      /* journeys */
-      .jb {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        padding: 10px max(2vw, 16px);
-        border-top: 1px solid var(--line);
-        overflow-x: auto;
-      }
-      .jb > span {
-        font:
-          700 15px 'Red Hat Display',
-          sans-serif;
-        margin-right: 6px;
-        flex: none;
-      }
-      .jb button {
-        flex: none;
-        background: var(--panel);
-        border: 1px solid var(--line);
-        border-radius: 99px;
-        padding: 8px 16px;
-        cursor: pointer;
-        min-height: 44px;
-      }
-      .jb button small {
-        color: var(--mute);
-        margin-left: 6px;
-      }
-      .jb button[aria-pressed='true'] {
-        border-color: var(--hot);
-        background: color-mix(in srgb, var(--hot) 18%, var(--panel));
-      }
-      .panel {
-        width: 340px;
-        border-left: 1px solid var(--line);
-        background: var(--panel);
-        display: flex;
-        flex-direction: column;
-        min-height: 0;
-      }
-      .panel[hidden] {
-        display: none;
-      }
-      .ph {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        padding: 14px 16px;
-        border-bottom: 1px solid var(--line);
-      }
-      .ph b {
-        font:
-          800 18px/1.15 'Red Hat Display',
-          sans-serif;
-        flex: 1;
-      }
-      .ph button,
-      .pn button {
-        background: var(--panel2);
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        min-width: 44px;
-        min-height: 40px;
-        cursor: pointer;
-      }
-      .steps {
-        list-style: none;
-        margin: 0;
-        padding: 8px;
-        overflow: auto;
-        flex: 1;
-      }
-      .steps button {
-        display: grid;
-        grid-template-columns: 28px minmax(0, 1fr);
-        gap: 8px;
-        width: 100%;
-        text-align: left;
-        background: none;
-        border: 0;
-        border-radius: 10px;
-        padding: 9px 8px;
-        cursor: pointer;
-      }
-      .steps button:hover {
-        background: var(--panel2);
-      }
-      .steps button[aria-current] {
-        background: color-mix(in srgb, var(--hot) 20%, var(--panel));
-      }
-      .steps .n {
-        font:
-          700 14px 'Red Hat Display',
-          sans-serif;
-        color: var(--hot);
-        text-align: right;
-      }
-      .steps .who {
-        display: block;
-        font-size: 13px;
-        color: var(--mute);
-      }
-      .pn {
-        display: flex;
-        gap: 8px;
-        padding: 12px 16px;
-        border-top: 1px solid var(--line);
-        align-items: center;
-      }
-      .pn span {
-        flex: 1;
-        text-align: center;
-        font-size: 13px;
-        color: var(--mute);
-      }
+
       /* quick jump */
-      .find-btn {
-        background: var(--panel);
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        padding: 4px 10px;
-        cursor: pointer;
-        color: var(--mute);
-        min-height: 36px;
-        font-size: 14px;
-      }
-      .find-btn:hover {
-        color: var(--ink);
-      }
-      .find-btn kbd {
-        font:
-          12px 'Red Hat Mono',
-          monospace;
-        border: 1px solid var(--line);
-        border-radius: 4px;
-        padding: 0 5px;
-        margin-left: 6px;
-      }
-      .find-btn:focus-visible,
-      .hits button:focus-visible {
-        outline: 2px solid var(--k-leaf);
-        outline-offset: 2px;
-      }
       dialog.find {
-        width: min(600px, 92vw);
+        width: min(620px, 92vw);
         padding: 0;
-        border: 1px solid var(--line);
+        border: 1px solid var(--line2);
         border-radius: 14px;
         background: var(--panel);
         color: var(--ink);
-        margin-top: 10vh;
+        margin-top: 12vh;
+        box-shadow: 0 24px 80px rgba(0, 0, 0, 0.6);
       }
       dialog.find::backdrop {
-        background: rgba(5, 9, 25, 0.6);
+        background: rgba(6, 5, 14, 0.65);
+        backdrop-filter: blur(2px);
+      }
+      .findq {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 0 16px;
+        border-bottom: 1px solid var(--line);
+        color: var(--faint);
       }
       dialog.find input {
-        width: 100%;
+        flex: 1;
         font: inherit;
-        font-size: 17px;
-        padding: 14px 16px;
+        font-size: 16px;
+        padding: 14px 0;
         background: transparent;
         border: 0;
-        border-bottom: 1px solid var(--line);
         color: var(--ink);
         outline: none;
       }
@@ -628,52 +1090,74 @@
         overflow: auto;
       }
       .hits button {
-        display: block;
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        align-items: center;
+        gap: 0 10px;
         width: 100%;
         text-align: left;
         background: none;
-        border: 0;
-        border-radius: 8px;
+        border: 1px solid transparent;
+        border-radius: 9px;
         padding: 8px 10px;
         cursor: pointer;
       }
       .hits button[aria-selected='true'],
       .hits button:hover {
-        background: var(--panel2);
+        background: var(--accent-soft);
+        border-color: var(--accent-line);
+      }
+      .hits .dot {
+        grid-row: span 2;
       }
       .hits .k {
-        font-size: 13px;
-        color: var(--kc);
-        margin-right: 8px;
+        font-size: 12px;
+        color: var(--mute);
+        margin-left: 8px;
       }
       .hits small {
-        display: block;
-        color: var(--mute);
-        font-size: 13px;
+        grid-column: 2;
+        color: var(--faint);
+        font-size: 12px;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
       }
-      @media (max-width: 760px) {
-        .find-btn {
-          margin-left: auto;
-        }
+
+      /* 920 = 280px sidebar + 640px canvas: below that the graph would fall back to its phone layout */
+      @media (max-width: 920px) {
         main {
           grid-template-columns: minmax(0, 1fr);
           grid-template-rows: minmax(0, 1fr) auto;
         }
-        .panel {
-          width: auto;
-          border-left: 0;
+        .side {
+          order: 2;
+          max-height: 38vh;
+          border-right: 0;
           border-top: 1px solid var(--line);
-          max-height: 42vh;
+        }
+        .stats,
+        .hint {
+          display: none;
+        }
+        .brand {
+          max-width: 45vw;
         }
         .detail {
           grid-template-columns: minmax(0, 1fr);
           grid-template-areas: 'h' 'c' 'r';
           row-gap: 16px;
         }
-        .hint {
+        .stepbar {
+          bottom: 12px;
+        }
+        .stepbar .btn {
+          min-width: 0;
+        }
+        .zoomctl {
+          display: none;
+        }
+        .ph .btn span {
           display: none;
         }
       }
@@ -685,40 +1169,89 @@
     </style>
   </head>
   <body>
-    <header>
-      <h1 id="title">Architecture</h1>
+    <header class="top">
+      <div class="brand"><span class="logo" data-ic="layers"></span><span id="title">Architecture</span></div>
       <nav class="crumbs" id="crumbs" aria-label="Zoom level"></nav>
-      <span class="hint">Click a box to zoom in · Esc to zoom out</span>
-      <button class="find-btn" id="findbtn" aria-label="Search the design" aria-keyshortcuts="/">
-        Search<kbd>/</kbd>
-      </button>
+      <span class="stats" id="stats"></span>
     </header>
+    <div class="ph">
+      <button class="iconbtn" id="back" aria-label="Zoom out" data-ic="back"></button>
+      <div class="pt">
+        <h1 id="ptitle"></h1>
+        <p id="psum"></p>
+      </div>
+      <button class="btn primary" id="findbtn" aria-label="Search the design" aria-keyshortcuts="/">
+        <i data-ic="search"></i><span>Search</span><kbd>/</kbd>
+      </button>
+    </div>
     <dialog class="find" id="find" aria-label="Jump to a node">
-      <input
-        id="findq"
-        type="search"
-        placeholder="Jump to… (title, id or summary)"
-        autocomplete="off"
-        aria-controls="hits"
-      />
+      <div class="findq">
+        <i data-ic="search"></i
+        ><input
+          id="findq"
+          type="search"
+          placeholder="Jump to… (title, id or summary)"
+          autocomplete="off"
+          aria-controls="hits"
+        />
+      </div>
       <ul class="hits" id="hits" role="listbox"></ul>
     </dialog>
     <main>
-      <div id="stage" aria-live="polite"></div>
-      <aside class="panel" id="panel" hidden>
-        <div class="ph"><b id="jtitle"></b><button id="jclose" aria-label="Close journey">✕</button></div>
-        <ol class="steps" id="steps"></ol>
-        <div class="pn">
-          <button id="prev" aria-label="Previous step">←</button><span id="jpos"></span
-          ><button id="next" aria-label="Next step">→</button>
+      <aside class="side" id="side">
+        <div class="stabs" role="tablist" aria-label="Sidebar">
+          <button role="tab" data-side="explore" aria-selected="true" aria-controls="pexplore">
+            <i data-ic="layers"></i>Explore
+          </button>
+          <button role="tab" data-side="journeys" aria-selected="false" aria-controls="pjourneys">
+            <i data-ic="route"></i>Journeys<small id="jcount"></small>
+          </button>
         </div>
+        <div class="spane" id="pexplore" role="tabpanel"></div>
+        <div class="spane" id="pjourneys" role="tabpanel" hidden></div>
       </aside>
+      <section class="cwrap">
+        <div id="stage" aria-live="polite"></div>
+        <div class="stepbar" id="stepbar" hidden>
+          <button class="btn" id="prev"><i data-ic="prev"></i>Previous step</button
+          ><button class="btn primary" id="next">Next step<i data-ic="next"></i></button>
+          <p id="jpos"></p>
+        </div>
+        <span class="hint" id="hint">Click a card to zoom in · <kbd>Esc</kbd> zoom out</span>
+        <div class="zoomctl" id="zoomctl" aria-label="Zoom">
+          <button id="zout" aria-label="Zoom out of the canvas" data-ic="minus"></button
+          ><button id="zreset" aria-label="Reset zoom">100%</button
+          ><button id="zin" aria-label="Zoom into the canvas" data-ic="plus"></button>
+        </div>
+      </section>
     </main>
-    <nav class="jb" id="jbar" aria-label="Journeys"><span>Journeys</span></nav>
     <script>
       {
         const D = /*__DESIGN__*/ null
         /*__LIVE__*/
+
+        // ── icons (lucide paths) ──────────────────────────────────
+        const ICONS = {
+          back: '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
+          search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+          chev: '<path d="m9 18 6-6-6-6"/>',
+          minus: '<path d="M5 12h14"/>',
+          plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+          next: '<path d="M6 4l12 8-12 8z"/>',
+          prev: '<path d="M18 4 6 12l12 8z"/>',
+          zoom: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M11 8v6"/><path d="M8 11h6"/>',
+          code: '<path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/>',
+          info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+          layers:
+            '<path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
+          route:
+            '<circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>',
+        }
+        const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`
+        for (const el of document.querySelectorAll('[data-ic]')) {
+          if (el.tagName === 'I') el.outerHTML = ic(el.dataset.ic)
+          else el.insertAdjacentHTML('afterbegin', ic(el.dataset.ic))
+        }
 
         // ── model ─────────────────────────────────────────────────
         const N = new Map()
@@ -789,6 +1322,7 @@
           template: 'Daml template',
           external: 'External',
         }
+        const kindName = n => KIND[n.kind] || esc(n.kind)
         const OUT = {
           calls: 'Calls',
           reads: 'Reads',
@@ -819,7 +1353,7 @@
         }
 
         // ── state + routing (#wallet-gateway, #journey-signIn-2) ──
-        const st = { focus: null, journey: null, step: 0, tab: 'pseudo' }
+        const st = { focus: null, journey: null, step: 0, tab: 'pseudo', side: 'explore', zoom: 1 }
         const hashFor = () =>
           st.journey && st.focus === stepFocus()
             ? `journey-${st.journey.id}-${st.step + 1}`
@@ -830,6 +1364,7 @@
           const j = jm && JOURNEYS.find(x => x.id === jm[1])
           if (j) {
             st.journey = j
+            st.side = 'journeys'
             st.step = Math.min(Math.max(+jm[2] - 1, 0), j.steps.length - 1)
             st.focus = stepFocus()
             return
@@ -838,6 +1373,18 @@
           const id = h.replace(/-/g, '.')
           st.focus = N.has(id) ? id : null
         }
+        // zoom and sidebar tab survive a reload (design serve reloads on every save); per browser tab, best effort
+        const VIEW_KEY = 'fz-app-designer:view'
+        const saveView = () => {
+          try {
+            sessionStorage.setItem(VIEW_KEY, JSON.stringify({ zoom: st.zoom, side: st.side }))
+          } catch {}
+        }
+        try {
+          const v = JSON.parse(sessionStorage.getItem(VIEW_KEY) || 'null')
+          if (v && v.zoom >= 0.4 && v.zoom <= 2) st.zoom = v.zoom
+          if (v && (v.side === 'explore' || v.side === 'journeys')) st.side = v.side
+        } catch {}
         const receiver = s => (s.back ? s.from : s.to)
         const sender = s => (s.back ? s.to : s.from)
         const stepFocus = () => N.get(receiver(st.journey.steps[st.step])).parent
@@ -884,17 +1431,17 @@
 
         const layout = (m, W, H) => {
           const narrow = W < 640,
-            P = narrow ? 12 : 24,
+            P = narrow ? 16 : 32,
             pos = new Map()
           const sw = Math.round(Math.min(220, Math.max(150, W * 0.16))),
-            gapX = narrow ? 0 : 84
+            gapX = narrow ? 0 : 96
           const framed = !!m.F
-          const head = framed ? 70 : 0,
-            pad = framed ? 22 : 0
+          const head = framed ? 46 : 0,
+            pad = framed ? 24 : 0
           // side columns (rows when narrow)
           const placeSide = (ids, x, top, bottom, maxH) => {
             if (!ids.length) return
-            const h = Math.min(maxH, Math.max(74, (bottom - top - 16 * (ids.length - 1)) / ids.length))
+            const h = Math.min(maxH, Math.max(78, (bottom - top - 16 * (ids.length - 1)) / ids.length))
             const total = ids.length * h + (ids.length - 1) * 16
             let y = top + Math.max(0, (bottom - top - total) / 2)
             for (const id of ids) {
@@ -930,22 +1477,24 @@
           // grid for the focus' children
           const n = m.center.length,
             availW = fw - 2 * pad,
-            gap = narrow ? 28 : 56
+            gap = narrow ? 28 : 64
+          // leave room at the bottom for the floating controls
+          const bottomPad = narrow ? 0 : 64
           let best = null
           for (let c = 1; c <= n; c++) {
             const rows = Math.ceil(n / c),
               cw = (availW - gap * (c - 1)) / c
-            const ch = ((narrow ? 1e9 : H - 2 * P - head - pad) - gap * (rows - 1)) / rows
-            const score = Math.min(cw / 240, Math.min(ch, 140) / 112)
+            const ch = ((narrow ? 1e9 : H - 2 * P - head - pad - bottomPad) - gap * (rows - 1)) / rows
+            const score = Math.min(cw / 240, Math.min(ch, 130) / 104)
             if (!best || score > best.score + 0.01) best = { c, rows, cw, ch, score }
           }
-          const bw = Math.min(best.cw, 280),
-            bh = Math.max(96, Math.min(best.ch, 132))
+          const bw = Math.min(best.cw, 270),
+            bh = Math.max(86, Math.min(best.ch, 104))
           const gridW = best.c * bw + (best.c - 1) * gap,
             gridH = best.rows * bh + (best.rows - 1) * gap
-          fh = narrow ? gridH + head + pad * 2 : Math.max(H - 2 * P, gridH + head + pad * 2)
+          fh = narrow ? gridH + head + pad * 2 : Math.max(H - 2 * P - bottomPad, gridH + head + pad * 2)
           const gx = fx + pad + (availW - gridW) / 2,
-            gy = fy + head + Math.max(pad, (fh - head - gridH) / 2 - (framed ? 0 : 0))
+            gy = fy + head + Math.max(pad, (fh - head - gridH) / 2)
           m.center.forEach((id, i) => {
             const r = Math.floor(i / best.c),
               c = i % best.c
@@ -953,15 +1502,16 @@
               off = ((best.c - inRow) * (bw + gap)) / 2
             pos.set(id, { x: gx + off + c * (bw + gap), y: gy + r * (bh + gap), w: bw, h: bh })
           })
-          let sceneH = Math.max(H, fy + fh + P)
+          let sceneH = Math.max(H, fy + fh + P + bottomPad)
           if (narrow) {
             if (m.right.length) {
               placeRow(m.right, fy + fh + 44)
               sceneH = fy + fh + 44 + 84 + P
             }
+            sceneH += 120 // room for the step bar
           } else {
-            placeSide(m.left, P, fy + head, fy + fh, Math.max(bh, 112))
-            placeSide(m.right, W - P - sw, fy + head, fy + fh, Math.max(bh, 112))
+            placeSide(m.left, P, fy + head, fy + fh, Math.max(bh, 110))
+            placeSide(m.right, W - P - sw, fy + head, fy + fh, Math.max(bh, 110))
           }
           return { pos, frame: framed ? { x: fx, y: fy, w: fw, h: fh } : null, W, H: sceneH }
         }
@@ -989,12 +1539,19 @@
             (1 - t) ** 2 * ax + 2 * (1 - t) * t * cx + t ** 2 * bx,
             (1 - t) ** 2 * ay + 2 * (1 - t) * t * cy + t ** 2 * by,
           ]
-          return { d: `M${ax},${ay} Q${cx},${cy} ${bx},${by}`, lx: mx + nx, ly: my + ny, at, side: Math.sign(nx) }
+          return {
+            d: `M${ax},${ay} Q${cx},${cy} ${bx},${by}`,
+            ax,
+            ay,
+            lx: mx + nx,
+            ly: my + ny,
+            at,
+            side: Math.sign(nx),
+          }
         }
         // place a label on the wire where it overlaps no box and no other label
-        const placeLabel = (w, text, rects, taken) => {
-          const lw = text.length * 7 + 8,
-            lh = 18
+        const placeLabel = (w, size, rects, taken) => {
+          const [lw, lh] = size
           const hit = (x, y) =>
             [...rects, ...taken].some(
               r => x - lw / 2 < r.x + r.w && x + lw / 2 > r.x && y - lh / 2 < r.y + r.h && y + lh / 2 > r.y,
@@ -1009,6 +1566,7 @@
           }
           return null // no clear spot: the wire keeps its tooltip
         }
+        const pill = txt => [Math.min(240, txt.length * 6.7 + 20), 26]
         const edgeLabel = e => {
           if (e.rels.length === 1) return e.rels[0].label || e.rels[0].kind
           const kinds = {}
@@ -1023,13 +1581,17 @@
         const boxHtml = (id, p) => {
           const n = N.get(id),
             kids = n.kids.length
-          const more = kids ? `${kids} inside ›` : n.code ? 'Code ›' : 'Details ›'
-          const where =
+          const badge = kids
+            ? `<span class="badge" title="${kids} inside">${ic('zoom')}${kids}</span>`
+            : n.code
+              ? `<span class="badge" title="Has code">${ic('code')}</span>`
+              : `<span class="badge" title="Details">${ic('info')}</span>`
+          const sub =
             p.ctx && n.parent
               ? `<span class="s">in ${esc(N.get(n.parent).title)}</span>`
               : `<span class="s">${esc(n.summary)}</span>`
           return `<button class="box k-${esc(n.kind)}${p.ctx ? ' ctx' : ''}${n.status === 'planned' ? ' planned' : ''}" data-id="${esc(id)}" style="left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px" title="${esc(n.summary)}">
-    <span class="k">${KIND[n.kind] || esc(n.kind)}${n.status === 'planned' ? ' · planned' : ''}</span><b${n.title.length > 22 ? ' class="long"' : ''}>${esc(n.title).replace(/\//g, '/<wbr>')}</b>${p.h >= 90 ? where : ''}<span class="m">${more}</span></button>`
+    <span class="k"><i class="dot"></i>${kindName(n)}${n.status === 'planned' ? ' · planned' : ''}</span><b${n.title.length > 24 ? ' class="long"' : ''}>${esc(n.title).replace(/\//g, '/<wbr>')}</b>${sub}${badge}</button>`
         }
 
         const renderGraph = (F, el) => {
@@ -1040,58 +1602,61 @@
           const step = st.journey && st.journey.steps[st.step]
           const hot = step && { a: repIn(sender(step), F), b: repIn(receiver(step), F) }
           const seen = new Set(m.edges.map(e => e.a + '>' + e.b))
-          let svg = ''
+          let svg = '',
+            hotSvg = ''
           const labels = [],
             taken = []
           const rects = [...L.pos.values()].map(p => ({ x: p.x - 4, y: p.y - 4, w: p.w + 8, h: p.h + 8 }))
-          if (L.frame) rects.push({ x: L.frame.x, y: L.frame.y, w: L.frame.w, h: 66 })
+          if (L.frame) rects.push({ x: L.frame.x, y: L.frame.y, w: L.frame.w, h: 42 })
+          const wide = W >= 640
+          // the journey's active wire goes first, so its label gets the best spot
+          if (hot && hot.a && hot.b && hot.a !== hot.b && L.pos.get(hot.a) && L.pos.get(hot.b)) {
+            const w = wire(L.pos.get(hot.a), L.pos.get(hot.b), 0)
+            hotSvg = `<path class="hot" d="${w.d}" marker-end="url(#ahh)"></path><circle class="hot" cx="${w.ax}" cy="${w.ay}" r="4"/>`
+            const txt = short(step.label || '', 60)
+            const size = [Math.min(260, txt.length * 6.7 + 20), txt.length > 34 ? 44 : 26]
+            const xy = placeLabel(w, size, rects, taken) || [w.lx, w.ly - 16]
+            if (wide && txt)
+              labels.push(`<span class="elabel hot" style="left:${xy[0]}px;top:${xy[1]}px">${esc(txt)}</span>`)
+          }
           for (const e of m.edges) {
             const A = L.pos.get(e.a),
               B = L.pos.get(e.b)
-            if (!A || !B || W < 640) continue
+            if (!A || !B || !wide) continue
             const isHot = hot && ((e.a === hot.a && e.b === hot.b) || (e.a === hot.b && e.b === hot.a))
             const w = wire(A, B, seen.has(e.b + '>' + e.a) ? 14 : 0)
-            const cls = (e.rels.length === 1 ? STYLE[e.rels[0].kind] || '' : '') + (hot ? ' dim' : '')
-            svg += `<path class="${cls}" d="${w.d}" marker-end="url(#ah)"><title>${esc(e.rels.map(r => `${r.kind}: ${r.label || ''}`).join('\n'))}</title></path>`
-            const txt = short(edgeLabel(e), 30),
-              xy = !isHot && W >= 640 && placeLabel(w, txt, rects, taken)
+            const cls = e.rels.length === 1 ? STYLE[e.rels[0].kind] || '' : ''
+            svg += `<g class="${hot ? 'dim' : ''}"><path class="${cls}" d="${w.d}" marker-end="url(#ah)"><title>${esc(e.rels.map(r => `${r.kind}: ${r.label || ''}`).join('\n'))}</title></path><circle cx="${w.ax}" cy="${w.ay}" r="3.5"/></g>`
+            const txt = short(edgeLabel(e), 34),
+              xy = !isHot && placeLabel(w, pill(txt), rects, taken)
             if (xy)
               labels.push(
-                `<text x="${xy[0]}" y="${xy[1] + 4}" text-anchor="middle"${hot ? ' opacity=".35"' : ''}>${esc(txt)}</text>`,
+                `<span class="elabel${hot ? ' dim' : ''}" style="left:${xy[0]}px;top:${xy[1]}px" title="${esc(e.rels.map(r => `${r.kind}: ${r.label || ''}`).join('\n'))}">${esc(txt)}</span>`,
               )
           }
-          if (hot && hot.a && hot.b && hot.a !== hot.b && L.pos.get(hot.a) && L.pos.get(hot.b)) {
-            const w = wire(L.pos.get(hot.a), L.pos.get(hot.b), 0)
-            svg += `<path class="hot" d="${w.d}" marker-end="url(#ahh)"></path>`
-            const txt = `${st.step + 1}. ${short(step.label || '', 40)}`,
-              xy = placeLabel(w, txt, rects, taken) || [w.lx, w.ly - 8]
-            if (W >= 640)
-              labels.push(`<text class="hot" x="${xy[0]}" y="${xy[1] + 4}" text-anchor="middle">${esc(txt)}</text>`)
-          }
-          const defs = `<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#7f90d8"/></marker>
-    <marker id="ahh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#e8452c"/></marker></defs>`
+          const defs = `<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1,1L9,5L1,9" fill="none" stroke="#6a62a0" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>
+    <marker id="ahh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1,1L9,5L1,9" fill="none" stroke="#a688ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>`
           const fn = F && N.get(F)
           const frame = L.frame
-            ? `<div class="frame" style="left:${L.frame.x}px;top:${L.frame.y}px;width:${L.frame.w}px;height:${L.frame.h}px"><div class="fh k-${esc(fn.kind)}"><b>${esc(fn.title)}</b><span class="chip">${KIND[fn.kind] || esc(fn.kind)}</span>${fn.tech ? `<span>${esc(fn.tech)}</span>` : ''}<span class="fs">${esc(fn.summary)}</span></div></div>`
+            ? `<div class="frame" style="left:${L.frame.x}px;top:${L.frame.y}px;width:${L.frame.w}px;height:${L.frame.h}px"><div class="fh k-${esc(fn.kind)}"><i class="dot"></i><b>${esc(fn.title)}</b><span class="chip">${kindName(fn)}</span>${fn.tech ? `<span class="tech">${esc(fn.tech)}</span>` : ''}</div></div>`
             : ''
           const boxes = [...L.pos].map(([id, p]) => boxHtml(id, p)).join('')
-          el.innerHTML = `<div class="canvas" style="width:${L.W}px;height:${L.H}px">${frame}<svg class="wires" width="${L.W}" height="${L.H}">${defs}${svg}${labels.join('')}</svg>${boxes}</div>`
-          if (hot)
-            for (const id of [hot.a, hot.b])
-              el.querySelector(`.box[data-id="${CSS.escape(id || '')}"]`)?.classList.add('ring')
+          el.innerHTML = `<div class="canvas" style="width:${L.W}px;height:${L.H}px;zoom:${st.zoom}">${frame}<svg class="wires" width="${L.W}" height="${L.H}">${defs}${svg}${hotSvg}</svg><div class="elabels">${labels.join('')}</div>${boxes}</div>`
+          if (hot) {
+            el.querySelector(`.box[data-id="${CSS.escape(hot.a || '')}"]`)?.classList.add('from')
+            el.querySelector(`.box[data-id="${CSS.escape(hot.b || '')}"]`)?.classList.add('ring')
+          }
           const tgt = hot && hot.b && el.querySelector(`.box[data-id="${CSS.escape(hot.b)}"]`)
           if (tgt) {
             const p = L.pos.get(hot.b)
-            el.scrollTop = Math.max(0, p.y + p.h / 2 - el.clientHeight / 2)
+            el.scrollTop = Math.max(0, (p.y + p.h / 2) * st.zoom - el.clientHeight / 2)
+            el.scrollLeft = Math.max(0, (p.x + p.w / 2) * st.zoom - el.clientWidth / 2)
           }
+          // show as many summary lines as fit under the title
           for (const b of el.querySelectorAll('.box')) {
             const sEl = b.querySelector('.s')
             if (!sEl) continue
-            const used =
-              [...b.children].filter(c => c !== sEl).reduce((h, c) => h + c.offsetHeight, 0) +
-              20 +
-              2 * (b.children.length - 1)
-            const lines = Math.min(2, Math.floor((b.clientHeight - used) / 17.5))
+            const lines = Math.min(2, Math.floor((b.clientHeight - sEl.offsetTop - 10) / 17.5))
             if (lines < 1) sEl.style.display = 'none'
             else sEl.style.webkitLineClamp = String(lines)
           }
@@ -1107,8 +1672,8 @@
                 ([h, rs]) =>
                   `<h3>${h}</h3><ul class="rels">${rs
                     .map(r => {
-                      const o = r[side]
-                      return `<li><button class="link" data-go="${esc(o)}">${esc(N.get(o).title)}</button> <small>${esc(r.label || '')}</small></li>`
+                      const o = N.get(r[side])
+                      return `<li><button class="rel k-${esc(o.kind)}" data-go="${esc(o.id)}"><i class="dot"></i><b>${esc(o.title)}</b>${r.label ? `<small>${esc(r.label)}</small>` : ''}</button></li>`
                     })
                     .join('')}</ul>`,
               )
@@ -1130,7 +1695,7 @@
               if (s.from === id || s.to === id) inJ.push({ j, i })
             })
           const journeys = inJ.length
-            ? `<h3>In journeys</h3><ul class="rels">${inJ.map(({ j, i }) => `<li><button class="link" data-journey="${esc(j.id)}" data-step="${i}">${esc(j.title)}, step ${i + 1}</button> <small>${esc(j.steps[i].label || '')}</small></li>`).join('')}</ul>`
+            ? `<h3>In journeys</h3><ul class="rels">${inJ.map(({ j, i }) => `<li><button class="rel" data-journey="${esc(j.id)}" data-step="${i}">${ic('route')}<b>${esc(j.title)} · step ${i + 1}</b>${j.steps[i].label ? `<small>${esc(j.steps[i].label)}</small>` : ''}</button></li>`).join('')}</ul>`
             : ''
           const c = n.code || {}
           const has = { pseudo: !!c.pseudo, snippet: !!(c.snippet && c.snippet.source) }
@@ -1141,19 +1706,20 @@
               ? `<div class="code"><div class="tabs" role="tablist">
         <button role="tab" data-tab="pseudo" aria-selected="${st.tab === 'pseudo'}"${has.pseudo ? '' : ' disabled'}>Pseudocode</button>
         <button role="tab" data-tab="snippet" aria-selected="${st.tab === 'snippet'}"${has.snippet ? '' : ' disabled'}>Snippet</button>
-        <span class="lang">${st.tab === 'snippet' ? esc(c.snippet.lang) : 'pseudo'}</span><button class="copy" id="copy">Copy</button></div>
+        <span class="lang">${st.tab === 'snippet' ? esc(c.snippet.lang) : 'pseudo'}</span><button class="btn" id="copy">Copy</button></div>
         <pre><code>${esc(body || '')}</code></pre></div>`
-              : `<div class="code"><div class="empty">${n.kind === 'actor' ? 'A person, not code. Pick one of their journeys on the left.' : 'Data or third-party element: there is no code to write at this level.'}</div></div>`
+              : `<div class="code"><div class="empty">${n.kind === 'actor' ? `A person, not code.${inJ.length ? ' Pick one of their journeys under In journeys.' : ''}` : 'Data or third-party element: there is no code to write at this level.'}</div></div>`
           el.innerHTML = `<div class="detail k-${esc(n.kind)}"><div class="dh">
-      <div class="meta"><span class="chip">${KIND[n.kind] || esc(n.kind)}</span>${n.status ? `<span class="chip plan">${esc(n.status)}</span>` : ''}${n.tech ? `<span class="chip">${esc(n.tech)}</span>` : ''}</div>
+      <div class="meta"><span class="chip"><i class="dot"></i>${kindName(n)}</span>${n.status ? `<span class="chip plan">${esc(n.status)}</span>` : ''}${n.tech ? `<span class="chip">${esc(n.tech)}</span>` : ''}</div>
       <h2>${esc(n.title)}</h2><p class="lead">${esc(n.summary)}</p>
       ${n.description ? `<div class="desc">${md(n.description)}</div>` : ''}</div>
     ${code}<div class="dr">${outs}${ins}${journeys}</div></div>`
         }
 
         const render = el => {
-          el.className = 'scene'
-          if (st.focus && isLeaf(st.focus)) renderLeaf(st.focus, el)
+          const leaf = st.focus && isLeaf(st.focus)
+          el.className = 'scene' + (leaf ? ' leaf' : '') + (st.journey ? ' jbar' : '')
+          if (leaf) renderLeaf(st.focus, el)
           else renderGraph(st.focus, el)
         }
 
@@ -1253,55 +1819,140 @@
         }
         const startJourney = (id, i) => {
           st.journey = JOURNEYS.find(j => j.id === id)
+          st.side = 'journeys'
+          saveView()
           goStep(i || 0)
         }
+        const endJourney = () => {
+          st.journey = null
+          go(st.focus)
+        }
+        // pinch keeps fine values (rounding each small step would stick below 60%); buttons and keys step by 10%
+        const setZoom = z => {
+          if (st.focus && isLeaf(st.focus)) return // code pages have no zoom
+          st.zoom = Math.round(Math.min(2, Math.max(0.4, z)) * 1000) / 1000
+          if (current) render(current)
+          paintZoom()
+          saveView()
+        }
+        const stepZoom = dir =>
+          setZoom(dir > 0 ? (Math.floor(st.zoom * 10 + 1e-6) + 1) / 10 : (Math.ceil(st.zoom * 10 - 1e-6) - 1) / 10)
 
-        // ── chrome: breadcrumb, journey bar, panel ────────────────
-        const crumbs = document.getElementById('crumbs'),
-          panel = document.getElementById('panel'),
-          jbar = document.getElementById('jbar')
-        document.getElementById('title').textContent = D.title || 'Architecture'
+        // ── chrome: header, breadcrumbs, sidebar, floating controls ──
+        const $ = id => document.getElementById(id)
+        const crumbs = $('crumbs'),
+          pexplore = $('pexplore'),
+          pjourneys = $('pjourneys')
+        $('title').textContent = D.title || 'Architecture'
         document.title = D.title || document.title
-        jbar.insertAdjacentHTML(
-          'beforeend',
-          JOURNEYS.map(
-            j =>
-              `<button data-journey="${esc(j.id)}" aria-pressed="false">${esc(j.title)}<small>${j.steps.length} steps</small></button>`,
-          ).join(''),
-        )
+        $('stats').textContent =
+          `${N.size} nodes · ${RELS.length} relations · ${JOURNEYS.length} journey${JOURNEYS.length === 1 ? '' : 's'}`
+        $('jcount').textContent = JOURNEYS.length || ''
 
+        const paintZoom = () => {
+          $('zreset').textContent = Math.round(st.zoom * 100) + '%'
+          $('zoomctl').hidden = !!(st.focus && isLeaf(st.focus))
+        }
+
+        const treeHtml = () => {
+          const open = new Set(st.focus ? chain(st.focus) : [])
+          const rows = []
+          const add = (ids, d) => {
+            for (const id of ids) {
+              const n = N.get(id)
+              rows.push(
+                `<li><button class="ti k-${esc(n.kind)}${open.has(id) ? ' open' : ''}" data-go="${esc(id)}" style="--d:${d}"${id === st.focus ? ' aria-current="true"' : ''}><i class="dot"></i><span class="t">${esc(n.title)}</span>${n.kids.length ? `<small>${n.kids.length}</small>` : ''}</button></li>`,
+              )
+              if (open.has(id)) add(n.kids, d + 1)
+            }
+          }
+          add(TOPS, 0)
+          return `<p class="slabel">${esc(D.title || 'Design')}</p><ul class="tree"><li><button class="ti${st.focus ? '' : ' open'}" data-go=""${st.focus ? '' : ' aria-current="true"'}>${ic('layers')}<span class="t">Overview</span></button></li>${rows.join('')}</ul>`
+        }
+
+        const journeysHtml = () => {
+          if (!JOURNEYS.length) return '<p class="muted">No journeys in this design yet.</p>'
+          const j = st.journey
+          if (!j)
+            return `<p class="slabel">Journeys</p><ul class="jlist">${JOURNEYS.map(
+              x =>
+                `<li><button class="jcard" data-journey="${esc(x.id)}"><span class="ji">${ic('route')}</span><b>${esc(x.title)}</b><small>${x.steps.length} steps${x.actor && N.has(x.actor) ? ' · ' + esc(N.get(x.actor).title) : ''}</small>${ic('chev')}</button></li>`,
+            ).join('')}</ul>`
+          return `<div class="jhead"><button class="iconbtn" id="jclose" aria-label="Close journey">${ic('back')}</button><b>${esc(j.title)}</b><span class="chip">${st.step + 1}/${j.steps.length}</span></div>
+            <ol class="steps">${j.steps
+              .map(
+                (s, i) =>
+                  `<li><button class="step${i < st.step ? ' done' : ''}" data-step="${i}"${i === st.step ? ' aria-current="step"' : ''}><span class="n">${i + 1}</span><span class="l">${esc(s.label || '')}</span><small>${esc(N.get(sender(s)).title)} → ${esc(N.get(receiver(s)).title)}</small></button></li>`,
+              )
+              .join('')}</ol>`
+        }
+
+        // the sidebar and breadcrumbs are redrawn on every change: remember which button had focus
+        const focusSel = el => {
+          const box = el && el.closest && el.closest('#side, #crumbs')
+          if (!box || el.tagName !== 'BUTTON') return null
+          if (el.id) return '#' + CSS.escape(el.id)
+          for (const a of ['data-go', 'data-journey', 'data-step'])
+            if (el.hasAttribute(a)) return `#${box.id} [${a}="${CSS.escape(el.getAttribute(a))}"]`
+          return null
+        }
         const paintChrome = () => {
+          const had = document.activeElement,
+            sel = focusSel(had),
+            inCrumbs = !!(sel && had.closest('#crumbs'))
           const path = st.focus ? chain(st.focus) : []
           crumbs.innerHTML = [`<button data-go=""${path.length ? '' : ' aria-current="page"'}>Overview</button>`]
             .concat(
               path.map(
                 (id, i) =>
-                  `<span>›</span><button data-go="${esc(id)}"${i === path.length - 1 ? ' aria-current="page"' : ''}>${esc(N.get(id).title)}</button>`,
+                  `<span class="sep">${ic('chev')}</span><button data-go="${esc(id)}"${i === path.length - 1 ? ' aria-current="page"' : ''}>${esc(N.get(id).title)}</button>`,
               ),
             )
             .join('')
-          for (const b of jbar.querySelectorAll('button'))
-            b.setAttribute('aria-pressed', String(!!st.journey && b.dataset.journey === st.journey.id))
-          panel.hidden = !st.journey
-          if (!st.journey) return
+          crumbs.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+          const fn = st.focus && N.get(st.focus)
+          $('ptitle').innerHTML = fn
+            ? `<span>${esc(fn.title)}</span><span class="chip k-${esc(fn.kind)}"><i class="dot"></i>${kindName(fn)}</span>`
+            : `<span>${esc(D.title || 'Architecture')}</span><span class="chip">Overview</span>`
+          $('psum').textContent = fn ? fn.summary || '' : D.summary || 'Click a card to zoom in.'
+          $('back').disabled = !st.focus
+          // sidebar
+          for (const b of document.querySelectorAll('[data-side]'))
+            b.setAttribute('aria-selected', String(b.dataset.side === st.side))
+          pexplore.hidden = st.side !== 'explore'
+          pjourneys.hidden = st.side !== 'journeys'
+          pexplore.innerHTML = treeHtml()
+          pjourneys.innerHTML = journeysHtml()
+          ;(st.side === 'explore' ? pexplore : pjourneys)
+            .querySelector('[aria-current]')
+            ?.scrollIntoView({ block: 'nearest' })
+          // floating controls
           const j = st.journey
-          document.getElementById('jtitle').textContent = j.title
-          document.getElementById('jpos').textContent = `Step ${st.step + 1} of ${j.steps.length}`
-          document.getElementById('steps').innerHTML = j.steps
-            .map(
-              (s, i) =>
-                `<li><button data-step="${i}"${i === st.step ? ' aria-current="step"' : ''}><span class="n">${i + 1}</span><span>${esc(s.label || '')}<span class="who">${esc(N.get(sender(s)).title)} → ${esc(N.get(receiver(s)).title)}</span></span></button></li>`,
-            )
-            .join('')
-          document.getElementById('prev').disabled = st.step === 0
-          document.getElementById('next').disabled = st.step === j.steps.length - 1
-          panel.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' })
+          $('stepbar').hidden = !j
+          $('hint').hidden = !!j || !!(st.focus && isLeaf(st.focus))
+          if (j) {
+            const s = j.steps[st.step]
+            $('jpos').innerHTML =
+              `<b>Step ${st.step + 1} of ${j.steps.length}</b><span>${esc(s.label || N.get(receiver(s)).title)}</span>`
+            $('prev').disabled = st.step === 0
+            $('next').disabled = st.step === j.steps.length - 1
+          }
+          paintZoom()
+          if (sel && !had.isConnected) {
+            const pane = st.side === 'explore' ? pexplore : pjourneys
+            const to =
+              document.querySelector(sel) ||
+              (inCrumbs ? crumbs.querySelector('[aria-current]') : null) ||
+              pane.querySelector('[aria-current]') ||
+              pane.querySelector('button')
+            to?.focus()
+          }
         }
 
         // ── quick jump (/) ────────────────────────────────────────
-        const findDlg = document.getElementById('find'),
-          findIn = document.getElementById('findq'),
-          hits = document.getElementById('hits')
+        const findDlg = $('find'),
+          findIn = $('findq'),
+          hits = $('hits')
         let hitIds = [],
           hitIdx = 0
         const paintHits = () => {
@@ -1331,7 +1982,7 @@
             found
               .map(
                 (n, i) =>
-                  `<li><button data-hit="${esc(n.id)}" role="option" aria-selected="${i === hitIdx}" class="k-${esc(n.kind)}"><span class="k">${KIND[n.kind] || esc(n.kind)}</span>${esc(n.title)}<small>${chain(
+                  `<li><button data-hit="${esc(n.id)}" role="option" aria-selected="${i === hitIdx}" class="k-${esc(n.kind)}"><i class="dot"></i><span>${esc(n.title)}<span class="k">${kindName(n)}</span></span><small>${chain(
                     n.id,
                   )
                     .map(x => esc(N.get(x).title))
@@ -1371,8 +2022,17 @@
         document.addEventListener('click', ev => {
           if (ev.target === findDlg) return findDlg.close() // backdrop
           const t = ev.target.closest('button')
-          if (!t) return
+          if (!t || t.disabled) return
           if (t.id === 'findbtn') return openFind()
+          if (t.id === 'back') return st.focus && go(N.get(st.focus).parent)
+          if (t.id === 'zin') return stepZoom(1)
+          if (t.id === 'zout') return stepZoom(-1)
+          if (t.id === 'zreset') return setZoom(1)
+          if (t.dataset.side) {
+            st.side = t.dataset.side
+            saveView()
+            return paintChrome()
+          }
           if (t.dataset.hit) return pickHit(t.dataset.hit)
           if (t.classList.contains('box')) return go(t.dataset.id)
           if (t.dataset.go !== undefined) return go(t.dataset.go || null)
@@ -1401,21 +2061,22 @@
             }, 1600)
             return
           }
-          if (t.id === 'jclose') {
-            st.journey = null
-            return go(st.focus)
-          }
+          if (t.id === 'jclose') return endJourney()
           if (t.id === 'prev') return goStep(st.step - 1)
           if (t.id === 'next') return goStep(st.step + 1)
         })
         document.addEventListener('keydown', ev => {
           if (ev.target.closest && ev.target.closest('input,textarea')) return
           if (findDlg.open) return
-          if (ev.key === '/' && !ev.metaKey && !ev.ctrlKey) {
+          if (ev.metaKey || ev.ctrlKey || ev.altKey) return
+          if (ev.key === '/') {
             ev.preventDefault()
             openFind()
             return
           }
+          if (ev.key === '+' || ev.key === '=') return stepZoom(1)
+          if (ev.key === '-') return stepZoom(-1)
+          if (ev.key === '0') return setZoom(1)
           if (st.journey && (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft')) {
             ev.preventDefault()
             goStep(st.step + (ev.key === 'ArrowRight' ? 1 : -1))
@@ -1426,6 +2087,16 @@
             go(N.get(st.focus).parent)
           }
         })
+        // pinch / ctrl+wheel zooms the canvas
+        stage.addEventListener(
+          'wheel',
+          ev => {
+            if (!ev.ctrlKey || (st.focus && isLeaf(st.focus))) return
+            ev.preventDefault()
+            setZoom(st.zoom * (ev.deltaY < 0 ? 1.08 : 1 / 1.08))
+          },
+          { passive: false },
+        )
         addEventListener('hashchange', () => {
           const prev = st.focus
           readHash()

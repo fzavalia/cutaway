@@ -35,10 +35,10 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 export function errorHtml(errors, warnings, { live = false } = {}) {
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Design has problems</title><style>
-body{margin:0;background:#0b1433;color:#eef1ff;font:16px/1.5 system-ui,sans-serif;padding:32px max(4vw,16px)}
-h1{font-size:26px;margin:0 0 6px}p{color:#a9b3dc;margin:0 0 20px}
+body{margin:0;background:#0d0b18;color:#f3f1fb;font:15px/1.5 system-ui,sans-serif;padding:32px max(4vw,16px)}
+h1{font-size:24px;margin:0 0 6px}p{color:#9b96b8;margin:0 0 20px}
 li{font:14px/1.5 ui-monospace,monospace;margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}
-.e li::marker{color:#e8452c}.w{color:#f7e463}</style></head><body>
+.e li::marker{color:#f87171}.w{color:#fcd34d}</style></head><body>
 <h1>${errors.length} problem${errors.length === 1 ? '' : 's'} in the design</h1>
 <p>Fix these and the page reloads by itself.</p>
 <ul class="e">${errors.map(e => `<li>${esc(e)}</li>`).join('')}</ul>

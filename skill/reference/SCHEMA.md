@@ -28,7 +28,7 @@ A folder `x/` must sit next to `x.yaml`. Any other file in `nodes/` is an error.
 title: Shop # required, shown in the header
 summary: Sells things online # one line
 order: [user, shop, stripe] # optional: left-to-right order of top-level boxes
-journeyOrder: [checkout, refund] # optional: order in the journeys bar
+journeyOrder: [checkout, refund] # optional: order in the Journeys sidebar tab
 ```
 
 Unlisted nodes and journeys come after the listed ones, in alphabetical order.
