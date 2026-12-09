@@ -14,7 +14,7 @@ export const toYaml = (obj, flowKeys = ['relations', 'steps', 'order', 'journeyO
   return doc.toString({ lineWidth: 0, flowCollectionPadding: true })
 }
 
-const differs = (ids) => ids.join() !== [...ids].sort().join()
+const differs = ids => ids.join() !== [...ids].sort().join()
 
 export function writeSharded(design, outDir) {
   const written = []
@@ -22,7 +22,8 @@ export function writeSharded(design, outDir) {
     const p = join(outDir, rel)
     // Ids become paths: never write outside outDir (validate() rejects such ids; this is a backstop).
     const up = relative(resolve(outDir), resolve(p))
-    if (!up || up === '..' || up.startsWith('..' + sep) || isAbsolute(up)) throw new Error(`refusing to write outside ${outDir}: ${rel}`)
+    if (!up || up === '..' || up.startsWith('..' + sep) || isAbsolute(up))
+      throw new Error(`refusing to write outside ${outDir}: ${rel}`)
     mkdirSync(join(p, '..'), { recursive: true })
     writeFileSync(p, text)
     written.push(rel)

@@ -28,6 +28,7 @@ In Claude Code, in any project folder:
 Claude asks two or three questions and runs `init`. It starts the live preview and gives you its URL. It then drafts the overview and a key journey, and goes down one level at a time. Ask for changes in plain words, such as "add a refunds endpoint", "split the API into two services" or "show me the checkout journey". The preview follows each change.
 
 In the viewer:
+
 - click a box to zoom in; use the breadcrumbs or `Esc` to zoom out;
 - `/` jumps to any node;
 - the journeys bar runs a guided tour, with `←`/`→` to step through it;
@@ -52,15 +53,15 @@ Full format: [`skill/reference/SCHEMA.md`](skill/reference/SCHEMA.md).
 
 The skill drives it, but you can run it yourself: `node ~/.claude/skills/fz-app-designer/bin/design.mjs <command>`
 
-| command | |
-|---|---|
-| `init [dir] --title "X"` | create a design folder |
-| `serve [dir] [--port 4173]` | live preview, reloads on every save |
-| `check [dir]` | validate (errors name the file) |
-| `build [dir] [-o out.html]` | self-contained `dist/index.html` to share |
-| `tree [dir] [--under id] [--depth n]` | outline with file paths |
-| `show <id> [dir]` | one node or journey: files, relations, journeys |
-| `split <design.yaml> <dir>` | convert a single-file design to folders |
+| command                               |                                                 |
+| ------------------------------------- | ----------------------------------------------- |
+| `init [dir] --title "X"`              | create a design folder                          |
+| `serve [dir] [--port 4173]`           | live preview, reloads on every save             |
+| `check [dir]`                         | validate (errors name the file)                 |
+| `build [dir] [-o out.html]`           | self-contained `dist/index.html` to share       |
+| `tree [dir] [--under id] [--depth n]` | outline with file paths                         |
+| `show <id> [dir]`                     | one node or journey: files, relations, journeys |
+| `split <design.yaml> <dir>`           | convert a single-file design to folders         |
 
 ## Develop
 

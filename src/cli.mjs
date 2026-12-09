@@ -21,14 +21,20 @@ A path to a single design.yaml also works for check, build, serve, tree and show
 
 const argv = process.argv.slice(2)
 const cmd = argv.shift()
-const flags = {}, pos = []
+const flags = {},
+  pos = []
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i]
   if (a === '-o') flags.out = argv[++i]
-  else if (a.startsWith('--')) { const [k, v] = a.slice(2).split('='); flags[k] = v ?? (argv[i + 1] && !argv[i + 1].startsWith('-') ? argv[++i] : true) }
-  else pos.push(a)
+  else if (a.startsWith('--')) {
+    const [k, v] = a.slice(2).split('=')
+    flags[k] = v ?? (argv[i + 1] && !argv[i + 1].startsWith('-') ? argv[++i] : true)
+  } else pos.push(a)
 }
-const fail = msg => { console.error(msg); process.exit(1) }
+const fail = msg => {
+  console.error(msg)
+  process.exit(1)
+}
 const findDir = given => {
   if (given) return given
   for (const d of ['design', '.']) if (existsSync(join(d, 'app.yaml'))) return d
@@ -39,9 +45,14 @@ const defaultOut = input => join(input.endsWith('.yaml') ? dirname(input) : inpu
 
 const report = (r, input) => {
   for (const w of r.warnings) console.error(`warning: ${w}`)
-  if (r.errors.length) fail(`✗ ${r.errors.length} problem(s) in ${shown(resolve(input))}:\n  - ${r.errors.join('\n  - ')}`)
+  if (r.errors.length)
+    fail(`✗ ${r.errors.length} problem(s) in ${shown(resolve(input))}:\n  - ${r.errors.join('\n  - ')}`)
 }
-const loaded = input => { const r = check(input); report(r, input); return r }
+const loaded = input => {
+  const r = check(input)
+  report(r, input)
+  return r
+}
 
 const cmds = {
   init() {
@@ -49,30 +60,40 @@ const cmds = {
     if (existsSync(join(dir, 'app.yaml'))) fail(`${dir}/app.yaml already exists`)
     if (existsSync(dir) && readdirSync(dir).length) fail(`${dir} is not empty`)
     const title = typeof flags.title === 'string' ? flags.title : 'My app'
-    const files = writeSharded({
-      title, summary: typeof flags.summary === 'string' ? flags.summary : 'One line about what the app does',
-      nodes: [
-        { id: 'user', kind: 'actor', title: 'User', summary: 'The person using the app' },
-        { id: 'app', kind: 'system', title, summary: 'The app we are designing', status: 'planned' },
-      ],
-      relations: [{ from: 'user', to: 'app', kind: 'interacts', label: 'uses' }],
-      journeys: [],
-    }, dir)
+    const files = writeSharded(
+      {
+        title,
+        summary: typeof flags.summary === 'string' ? flags.summary : 'One line about what the app does',
+        nodes: [
+          { id: 'user', kind: 'actor', title: 'User', summary: 'The person using the app' },
+          { id: 'app', kind: 'system', title, summary: 'The app we are designing', status: 'planned' },
+        ],
+        relations: [{ from: 'user', to: 'app', kind: 'interacts', label: 'uses' }],
+        journeys: [],
+      },
+      dir,
+    )
     mkdirSync(join(dir, 'journeys'), { recursive: true })
     const r = check(dir)
     report(r, dir)
     console.log(`✓ created ${dir}/ (${files.filter(f => !f.startsWith('.')).join(', ')})`)
   },
   check() {
-    const input = findDir(pos[0]), r = loaded(input)
-    console.log(`✓ ${r.stats.nodes} nodes, ${r.stats.relations} relations, ${r.stats.journeys} journeys${r.warnings.length ? `, ${r.warnings.length} warning(s)` : ''}`)
+    const input = findDir(pos[0]),
+      r = loaded(input)
+    console.log(
+      `✓ ${r.stats.nodes} nodes, ${r.stats.relations} relations, ${r.stats.journeys} journeys${r.warnings.length ? `, ${r.warnings.length} warning(s)` : ''}`,
+    )
   },
   build() {
-    const input = findDir(pos[0]), r = loaded(input)
+    const input = findDir(pos[0]),
+      r = loaded(input)
     const out = resolve(flags.out ?? defaultOut(input))
     mkdirSync(dirname(out), { recursive: true })
     writeFileSync(out, renderHtml(r.design))
-    console.log(`✓ ${r.stats.nodes} nodes, ${r.stats.relations} relations, ${r.stats.journeys} journeys → ${shown(out)}`)
+    console.log(
+      `✓ ${r.stats.nodes} nodes, ${r.stats.relations} relations, ${r.stats.journeys} journeys → ${shown(out)}`,
+    )
   },
   async serve() {
     const input = findDir(pos[0])
@@ -80,7 +101,8 @@ const cmds = {
     console.log(`Live preview: ${await s.ready}  (watching ${shown(resolve(input))}; Ctrl+C to stop)`)
   },
   tree() {
-    const input = findDir(pos[0]), l = load(input)
+    const input = findDir(pos[0]),
+      l = load(input)
     if (!l.design) fail(l.errors.join('\n'))
     const depth = flags.depth !== undefined ? +flags.depth : Infinity
     const under = typeof flags.under === 'string' ? flags.under : null
@@ -94,7 +116,9 @@ const cmds = {
         const rel = under ? (inScope ? lvl - under.split('.').length + 1 : -1) : lvl
         if (inScope && rel < depth) {
           const kids = n.children?.length ? `  ${n.children.length} inside` : n.code ? '  code' : ''
-          lines.push(`${'  '.repeat(Math.max(rel, 0))}${id}  [${n.kind}${n.status ? ', ' + n.status : ''}] ${n.title}${kids}  — ${l.loc.nodes.get(id)}`)
+          lines.push(
+            `${'  '.repeat(Math.max(rel, 0))}${id}  [${n.kind}${n.status ? ', ' + n.status : ''}] ${n.title}${kids}  — ${l.loc.nodes.get(id)}`,
+          )
         }
         if (inScope || onPath) walk(n.children ?? [], id, lvl + 1)
       }
@@ -105,7 +129,8 @@ const cmds = {
     console.log(lines.join('\n'))
     if (!under) {
       console.log(`\njourneys:`)
-      for (const j of d.journeys) console.log(`  ${j.id}  ${j.title} (${j.steps.length} steps)  — ${l.loc.journeys.get(j.id)}`)
+      for (const j of d.journeys)
+        console.log(`  ${j.id}  ${j.title} (${j.steps.length} steps)  — ${l.loc.journeys.get(j.id)}`)
       if (!d.journeys.length) console.log('  (none)')
     }
     if (l.errors.length) console.error(`\n(${l.errors.length} load problem(s); run "check")`)
@@ -113,16 +138,27 @@ const cmds = {
   show() {
     const id = pos[0]
     if (!id) fail('usage: show <id> [dir]')
-    const input = findDir(pos[1]), l = load(input)
+    const input = findDir(pos[1]),
+      l = load(input)
     if (!l.design) fail(l.errors.join('\n'))
     const d = l.design
     const all = new Map()
-    const walk = (list, parent) => { for (const n of list) { const f = parent ? `${parent}.${n.id}` : n.id; all.set(f, { n, parent }); walk(n.children ?? [], f) } }
+    const walk = (list, parent) => {
+      for (const n of list) {
+        const f = parent ? `${parent}.${n.id}` : n.id
+        all.set(f, { n, parent })
+        walk(n.children ?? [], f)
+      }
+    }
     walk(d.nodes, null)
     const j = d.journeys.find(x => x.id === id || `journey.${x.id}` === id)
     if (!all.has(id) && j) {
       console.log(`journey ${j.id}: ${j.title}  — ${l.loc.journeys.get(j.id)}${j.actor ? `\nactor: ${j.actor}` : ''}`)
-      j.steps.forEach((s, i) => console.log(`  ${i + 1}. ${s.back ? `${s.to} ⇠ ${s.from}` : `${s.from} → ${s.to}`}  ${s.label ?? ''}${s.back ? '  (back)' : ''}`))
+      j.steps.forEach((s, i) =>
+        console.log(
+          `  ${i + 1}. ${s.back ? `${s.to} ⇠ ${s.from}` : `${s.from} → ${s.to}`}  ${s.label ?? ''}${s.back ? '  (back)' : ''}`,
+        ),
+      )
       return
     }
     if (!all.has(id)) {
@@ -133,21 +169,31 @@ const cmds = {
     const file = l.loc.nodes.get(id)
     const base = file.replace(/\.yaml$/, '')
     const root = input.endsWith('.yaml') ? dirname(input) : input
-    const side = existsSync(join(root, dirname(file))) && !input.endsWith('.yaml')
-      ? readdirSync(join(root, dirname(file))).filter(f => f.startsWith(base.split('/').pop() + '.') && !f.endsWith('.yaml')).map(f => join(dirname(file), f))
-      : []
+    const side =
+      existsSync(join(root, dirname(file))) && !input.endsWith('.yaml')
+        ? readdirSync(join(root, dirname(file)))
+            .filter(f => f.startsWith(base.split('/').pop() + '.') && !f.endsWith('.yaml'))
+            .map(f => join(dirname(file), f))
+        : []
     console.log(`${id}  [${n.kind}${n.status ? ', ' + n.status : ''}] ${n.title}`)
     console.log(`file: ${file}${side.length ? `\ncode: ${side.join(', ')}` : n.code ? '\ncode: inline' : ''}`)
     console.log(`summary: ${n.summary ?? ''}${n.tech ? `\ntech: ${n.tech}` : ''}`)
-    console.log(`parent: ${parent ?? '(overview)'}${n.children?.length ? `\nchildren: ${n.children.map(c => c.id).join(', ')}` : ''}`)
+    console.log(
+      `parent: ${parent ?? '(overview)'}${n.children?.length ? `\nchildren: ${n.children.map(c => c.id).join(', ')}` : ''}`,
+    )
     const inside = x => x === id || x.startsWith(id + '.')
     const out = d.relations.filter(r => inside(r.from) && !inside(r.to))
     const inn = d.relations.filter(r => inside(r.to) && !inside(r.from))
     const fmt = (r, other) => `  ${r.kind} ${other}${r.label ? `  "${r.label}"` : ''}`
-    if (out.length) console.log(`out:\n${out.map(r => fmt(r, (r.from !== id ? r.from + ' → ' : '→ ') + r.to)).join('\n')}`)
-    if (inn.length) console.log(`in:\n${inn.map(r => fmt(r, '← ' + r.from + (r.to !== id ? ` (into ${r.to})` : ''))).join('\n')}`)
+    if (out.length)
+      console.log(`out:\n${out.map(r => fmt(r, (r.from !== id ? r.from + ' → ' : '→ ') + r.to)).join('\n')}`)
+    if (inn.length)
+      console.log(`in:\n${inn.map(r => fmt(r, '← ' + r.from + (r.to !== id ? ` (into ${r.to})` : ''))).join('\n')}`)
     const js = []
-    for (const jj of d.journeys) jj.steps.forEach((s, i) => { if (inside(s.from) || inside(s.to)) js.push(`  ${jj.id} step ${i + 1}: ${s.label ?? ''}`) })
+    for (const jj of d.journeys)
+      jj.steps.forEach((s, i) => {
+        if (inside(s.from) || inside(s.to)) js.push(`  ${jj.id} step ${i + 1}: ${s.label ?? ''}`)
+      })
     if (js.length) console.log(`journeys:\n${js.join('\n')}`)
   },
   split() {

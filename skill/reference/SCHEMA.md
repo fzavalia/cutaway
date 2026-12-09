@@ -25,10 +25,10 @@ A folder `x/` must sit next to `x.yaml`. Any other file in `nodes/` is an error.
 ## app.yaml
 
 ```yaml
-title: Shop                       # required, shown in the header
-summary: Sells things online      # one line
-order: [ user, shop, stripe ]     # optional: left-to-right order of top-level boxes
-journeyOrder: [ checkout, refund ] # optional: order in the journeys bar
+title: Shop # required, shown in the header
+summary: Sells things online # one line
+order: [user, shop, stripe] # optional: left-to-right order of top-level boxes
+journeyOrder: [checkout, refund] # optional: order in the journeys bar
 ```
 
 Unlisted nodes and journeys come after the listed ones, in alphabetical order.
@@ -38,18 +38,18 @@ Unlisted nodes and journeys come after the listed ones, in alphabetical order.
 The id is the file name. Do not repeat it inside.
 
 ```yaml
-kind: endpoint              # see kinds below
-title: POST /orders         # required
-summary: Creates a pending order        # required, one line, shown on the box
-description: |              # optional markdown: paragraphs, - lists, `code`, **bold**
+kind: endpoint # see kinds below
+title: POST /orders # required
+summary: Creates a pending order # required, one line, shown on the box
+description: | # optional markdown: paragraphs, - lists, `code`, **bold**
   Validates the cart and inserts a **pending** order.
-tech: Node.js, Fastify      # optional
-status: planned             # optional: planned | deprecated  (dashed border, chip)
-order: [ validate, insert ] # optional: grid order of this node's children
-relations:                  # this node's OUTGOING edges
+tech: Node.js, Fastify # optional
+status: planned # optional: planned | deprecated  (dashed border, chip)
+order: [validate, insert] # optional: grid order of this node's children
+relations: # this node's OUTGOING edges
   - { to: shop.db.orders, kind: writes, label: INSERT pending order }
   - { to: shop.fulfillment, kind: triggers, label: start }
-children:                   # optional inline children, for tiny leaves only
+children: # optional inline children, for tiny leaves only
   - { id: orders, kind: table, title: orders, summary: One row per order }
 ```
 
@@ -57,20 +57,20 @@ children:                   # optional inline children, for tiny leaves only
 
 ### Kinds
 
-| kind | what it is | zooms into |
-|---|---|---|
-| `actor` | a person or role | its relations page |
-| `system` | a deployable whole (our app, a partner platform) | its components |
-| `component` | frontend, backend service, worker, CLI | its endpoints, screens, workflows |
-| `ui` | a screen or widget | its code (**pseudo required**) |
-| `endpoint` | an HTTP/RPC route, handler, command | its code (**pseudo required**) |
-| `workflow` | async job, saga, scheduled task | its code (**pseudo required**) |
-| `store` | database, cache, bucket | its tables |
-| `table` | a table, collection, key space | details page |
-| `queue` | topic, event bus, queue | details page |
-| `daml-package` | a Daml package (DAR) | its templates |
-| `template` | a Daml template | its code (**pseudo required**) |
-| `external` | third-party service (shown on the right of the overview) | its children or details |
+| kind           | what it is                                               | zooms into                        |
+| -------------- | -------------------------------------------------------- | --------------------------------- |
+| `actor`        | a person or role                                         | its relations page                |
+| `system`       | a deployable whole (our app, a partner platform)         | its components                    |
+| `component`    | frontend, backend service, worker, CLI                   | its endpoints, screens, workflows |
+| `ui`           | a screen or widget                                       | its code (**pseudo required**)    |
+| `endpoint`     | an HTTP/RPC route, handler, command                      | its code (**pseudo required**)    |
+| `workflow`     | async job, saga, scheduled task                          | its code (**pseudo required**)    |
+| `store`        | database, cache, bucket                                  | its tables                        |
+| `table`        | a table, collection, key space                           | details page                      |
+| `queue`        | topic, event bus, queue                                  | details page                      |
+| `daml-package` | a Daml package (DAR)                                     | its templates                     |
+| `template`     | a Daml template                                          | its code (**pseudo required**)    |
+| `external`     | third-party service (shown on the right of the overview) | its children or details           |
 
 Actors sit on the left of the overview, externals on the right, everything else in the centre.
 
@@ -93,12 +93,12 @@ For an inline child, use `code: { pseudo: "…", snippet: { lang: ts, source: "�
 
 ```yaml
 title: Checkout
-actor: user                 # optional, a node id
+actor: user # optional, a node id
 steps:
   - { from: user, to: shop.web.cart, label: Clicks Pay }
   - { from: shop.web.cart, to: shop.api.createOrder, label: POST /orders }
   - { from: shop.api.createOrder, to: shop.db.orders, label: INSERT }
-  - { from: shop.web.cart, to: shop.api.createOrder, label: "201 { orderId }", back: true }
+  - { from: shop.web.cart, to: shop.api.createOrder, label: '201 { orderId }', back: true }
 ```
 
 - Every step must match a declared relation `from → to`.

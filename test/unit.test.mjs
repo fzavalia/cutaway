@@ -14,30 +14,66 @@ import { serve } from '../src/serve.mjs'
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..')
 const tmp = () => mkdtempSync(join(tmpdir(), 'fz-app-designer-'))
-const sortRels = d => ({ ...d, relations: [...d.relations].sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))) })
+const sortRels = d => ({
+  ...d,
+  relations: [...d.relations].sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))),
+})
 
 // ── negative cases on a small fixture ──────────────────────────────────────
 const fixture = () => {
   const dir = tmp()
-  writeSharded({
-    title: 'Shop', summary: 'Sells things',
-    nodes: [
-      { id: 'user', kind: 'actor', title: 'User', summary: 'Buys' },
-      { id: 'api', kind: 'system', title: 'API', summary: 'Backend', children: [
-        { id: 'createOrder', kind: 'endpoint', title: 'POST /orders', summary: 'Creates an order', code: { pseudo: 'insert order\n', snippet: { lang: 'ts', source: 'export {}\n' } } },
-        { id: 'db', kind: 'store', title: 'Postgres', summary: 'Data', children: [{ id: 'orders', kind: 'table', title: 'orders', summary: 'Orders' }] },
-      ] },
-    ],
-    relations: [
-      { from: 'user', to: 'api.createOrder', kind: 'calls', label: 'checkout' },
-      { from: 'api.createOrder', to: 'api.db.orders', kind: 'writes', label: 'INSERT' },
-    ],
-    journeys: [{ id: 'checkout', title: 'Checkout', actor: 'user', steps: [{ from: 'user', to: 'api.createOrder', label: 'Pays' }] }],
-  }, dir)
+  writeSharded(
+    {
+      title: 'Shop',
+      summary: 'Sells things',
+      nodes: [
+        { id: 'user', kind: 'actor', title: 'User', summary: 'Buys' },
+        {
+          id: 'api',
+          kind: 'system',
+          title: 'API',
+          summary: 'Backend',
+          children: [
+            {
+              id: 'createOrder',
+              kind: 'endpoint',
+              title: 'POST /orders',
+              summary: 'Creates an order',
+              code: { pseudo: 'insert order\n', snippet: { lang: 'ts', source: 'export {}\n' } },
+            },
+            {
+              id: 'db',
+              kind: 'store',
+              title: 'Postgres',
+              summary: 'Data',
+              children: [{ id: 'orders', kind: 'table', title: 'orders', summary: 'Orders' }],
+            },
+          ],
+        },
+      ],
+      relations: [
+        { from: 'user', to: 'api.createOrder', kind: 'calls', label: 'checkout' },
+        { from: 'api.createOrder', to: 'api.db.orders', kind: 'writes', label: 'INSERT' },
+      ],
+      journeys: [
+        {
+          id: 'checkout',
+          title: 'Checkout',
+          actor: 'user',
+          steps: [{ from: 'user', to: 'api.createOrder', label: 'Pays' }],
+        },
+      ],
+    },
+    dir,
+  )
   return dir
 }
 const errorsOf = dir => check(dir).errors
-const has = (errors, file, text) => assert.ok(errors.some(e => e.startsWith(file + ':') && e.includes(text)), `expected "${file}: …${text}…" in:\n${errors.join('\n')}`)
+const has = (errors, file, text) =>
+  assert.ok(
+    errors.some(e => e.startsWith(file + ':') && e.includes(text)),
+    `expected "${file}: …${text}…" in:\n${errors.join('\n')}`,
+  )
 const edit = (dir, rel, fn) => writeFileSync(join(dir, rel), fn(readFileSync(join(dir, rel), 'utf8')))
 
 test('fixture is valid', () => assert.deepEqual(errorsOf(fixture()), []))
@@ -99,13 +135,24 @@ test('leaf endpoint without pseudocode', () => {
 
 test('warnings: crowded level and long journey', () => {
   const dir = fixture()
-  for (let i = 0; i < 13; i++) writeFileSync(join(dir, `nodes/api/db/t${i}.yaml`), `kind: table\ntitle: t${i}\nsummary: x\n`)
-  edit(dir, 'nodes/api/createOrder.yaml', s => s + Array.from({ length: 13 }, (_, i) => `  - { to: api.db.t${i}, kind: writes }\n`).join(''))
+  for (let i = 0; i < 13; i++)
+    writeFileSync(join(dir, `nodes/api/db/t${i}.yaml`), `kind: table\ntitle: t${i}\nsummary: x\n`)
+  edit(
+    dir,
+    'nodes/api/createOrder.yaml',
+    s => s + Array.from({ length: 13 }, (_, i) => `  - { to: api.db.t${i}, kind: writes }\n`).join(''),
+  )
   edit(dir, 'journeys/checkout.yaml', s => s + '  - { from: user, to: api.createOrder, label: again }\n'.repeat(9))
   const r = check(dir)
   assert.deepEqual(r.errors, [])
-  assert.ok(r.warnings.some(w => w.startsWith('nodes/api/db.yaml:') && w.includes('14 children')), r.warnings.join('\n'))
-  assert.ok(r.warnings.some(w => w.startsWith('journeys/checkout.yaml:') && w.includes('10 steps')), r.warnings.join('\n'))
+  assert.ok(
+    r.warnings.some(w => w.startsWith('nodes/api/db.yaml:') && w.includes('14 children')),
+    r.warnings.join('\n'),
+  )
+  assert.ok(
+    r.warnings.some(w => w.startsWith('journeys/checkout.yaml:') && w.includes('10 steps')),
+    r.warnings.join('\n'),
+  )
 })
 
 test('YAML syntax error names the file', () => {
@@ -115,8 +162,14 @@ test('YAML syntax error names the file', () => {
 })
 
 test('single file: relations, journeys or nodes that are not lists are errors, not crashes', () => {
-  const dir = tmp(), f = join(dir, 'design.yaml')
-  for (const [key, val] of [['relations', '{}'], ['relations', 'foo'], ['journeys', '{}'], ['nodes', 'x']]) {
+  const dir = tmp(),
+    f = join(dir, 'design.yaml')
+  for (const [key, val] of [
+    ['relations', '{}'],
+    ['relations', 'foo'],
+    ['journeys', '{}'],
+    ['nodes', 'x'],
+  ]) {
     const nodes = key === 'nodes' ? '' : 'nodes: [ { id: a, kind: actor, title: A, summary: A } ]\n'
     writeFileSync(f, `title: T\nsummary: S\n${nodes}${key}: ${val}\n`)
     has(load(f).errors, 'design.yaml', `${key} must be a list`)
@@ -137,9 +190,13 @@ test('a folder named like a code sidecar is reported, not read', () => {
 
 // ── split ──────────────────────────────────────────────────────────────────
 const cli = (...a) => spawnSync(process.execPath, [join(repo, 'src/cli.mjs'), ...a], { encoding: 'utf8' })
-const singleWith = (node) => {
-  const dir = tmp(), f = join(dir, 'design.yaml')
-  writeFileSync(f, `title: T\nsummary: S\nnodes:\n  - { id: user, kind: actor, title: U, summary: U }\n  - ${node}\nrelations: [ { from: user, to: b, kind: calls } ]\n`)
+const singleWith = node => {
+  const dir = tmp(),
+    f = join(dir, 'design.yaml')
+  writeFileSync(
+    f,
+    `title: T\nsummary: S\nnodes:\n  - { id: user, kind: actor, title: U, summary: U }\n  - ${node}\nrelations: [ { from: user, to: b, kind: calls } ]\n`,
+  )
   return { dir, f }
 }
 
@@ -152,7 +209,9 @@ test('split refuses ids that would escape the folder', () => {
 })
 
 test('split refuses a snippet lang that is not a valid sidecar extension', () => {
-  const { dir, f } = singleWith('{ id: b, kind: system, title: B, summary: B, code: { snippet: { lang: "c#", source: "x" } } }')
+  const { dir, f } = singleWith(
+    '{ id: b, kind: system, title: B, summary: B, code: { snippet: { lang: "c#", source: "x" } } }',
+  )
   const r = cli('split', f, join(dir, 'out'))
   assert.equal(r.status, 1)
   assert.match(r.stderr + r.stdout, /lang "c#" may only use/)
@@ -177,7 +236,7 @@ test('serve: page has the live hook, edits push a reload, errors show as a page'
     const ctl = new AbortController()
     const events = await fetch(url + '__events', { signal: ctl.signal })
     const reader = events.body.getReader()
-    const next = async (want) => {
+    const next = async want => {
       let buf = ''
       const until = Date.now() + 5000
       while (Date.now() < until) {
@@ -189,7 +248,7 @@ test('serve: page has the live hook, edits push a reload, errors show as a page'
     }
     // The watcher can deliver a late event from writing the fixture, so a reload event alone doesn't
     // mean this edit is built yet: poll the page until it shows the change.
-    const pageWith = async (text) => {
+    const pageWith = async text => {
       let page = ''
       for (const until = Date.now() + 5000; Date.now() < until; await new Promise(r => setTimeout(r, 50))) {
         if ((page = await (await fetch(url)).text()).includes(text)) break
@@ -208,7 +267,9 @@ test('serve: page has the live hook, edits push a reload, errors show as a page'
     edit(dir, 'nodes/user.yaml', s => s.replace('kind: person', 'kind: actor'))
     assert.ok((await pageWith('Buys things')).includes('Buys things'), 'design page again after recovering')
     ctl.abort()
-  } finally { s.close() }
+  } finally {
+    s.close()
+  }
 })
 
 test('serve: a rebuild that throws shows an error page instead of ending the server', async () => {
@@ -218,27 +279,37 @@ test('serve: a rebuild that throws shows an error page instead of ending the ser
   try {
     const page = await (await fetch(await s.ready)).text()
     assert.ok(page.includes('build failed'), page.slice(page.indexOf('<h1>'), page.indexOf('<h1>') + 300))
-  } finally { s.close() }
+  } finally {
+    s.close()
+  }
 })
 
 // ── bundled CLI ────────────────────────────────────────────────────────────
 test('skill/bin/design.mjs is up to date with src/', async () => {
   const out = join(tmp(), 'design.mjs')
   await bundle(out)
-  assert.equal(readFileSync(join(repo, 'skill/bin/design.mjs'), 'utf8'), readFileSync(out, 'utf8'), 'run npm run bundle')
+  assert.equal(
+    readFileSync(join(repo, 'skill/bin/design.mjs'), 'utf8'),
+    readFileSync(out, 'utf8'),
+    'run npm run bundle',
+  )
 })
 
 test('bundled CLI works from a copy with no node_modules', () => {
   const skill = join(tmp(), 'skill')
   cpSync(join(repo, 'skill'), skill, { recursive: true })
   const work = tmp()
-  const run = (...a) => execFileSync(process.execPath, [join(skill, 'bin/design.mjs'), ...a], { cwd: work, encoding: 'utf8' })
+  const run = (...a) =>
+    execFileSync(process.execPath, [join(skill, 'bin/design.mjs'), ...a], { cwd: work, encoding: 'utf8' })
   assert.match(run('init', '--title', 'Todo app'), /created design/)
   assert.match(run('check'), /2 nodes, 1 relations, 0 journeys/)
   assert.match(run('build'), /design\/dist\/index\.html/)
   assert.ok(readFileSync(join(work, 'design/dist/index.html'), 'utf8').includes('"title":"Todo app"'))
   assert.match(run('tree'), /app {2}\[system, planned\] Todo app {2}— nodes\/app\.yaml/)
   assert.match(run('show', 'app'), /in:\n {2}interacts ← user/)
-  const bad = spawnSync(process.execPath, [join(skill, 'bin/design.mjs'), 'show', 'nope'], { cwd: work, encoding: 'utf8' })
+  const bad = spawnSync(process.execPath, [join(skill, 'bin/design.mjs'), 'show', 'nope'], {
+    cwd: work,
+    encoding: 'utf8',
+  })
   assert.equal(bad.status, 1)
 })

@@ -1,575 +1,1446 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Zoomable architecture viewer</title>
-<meta name="claude:search" content="An interactive architecture viewer: start at one system overview, click a box to zoom into its components, then into endpoints, and finally into pseudocode and code snippets. Guided journeys step through a flow and zoom to each step. It looks like a dark navy blueprint with coloured boxes and labelled arrows, like a zoomable C4 diagram.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800&family=Red+Hat+Mono:wght@400;500&family=Red+Hat+Text:wght@400;500;700&display=swap">
-<style>
-/* VOICE work: a technical tool for designing an app with colleagues
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Zoomable architecture viewer</title>
+    <meta
+      name="claude:search"
+      content="An interactive architecture viewer: start at one system overview, click a box to zoom into its components, then into endpoints, and finally into pseudocode and code snippets. Guided journeys step through a flow and zoom to each step. It looks like a dark navy blueprint with coloured boxes and labelled arrows, like a zoomable C4 diagram."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800&family=Red+Hat+Mono:wght@400;500&family=Red+Hat+Text:wght@400;500;700&display=swap"
+    />
+    <style>
+      /* VOICE work: a technical tool for designing an app with colleagues
    IDEA a blueprint you can zoom into, like a map that reveals streets, then houses, then floor plans
    PICTURE the canvas itself: boxes for this level, faded neighbours at the sides, labelled wires, code at the bottom level
    COLOUR navy ground #0b1433 in both themes; blue systems, teal components, yellow endpoints, red #e8452c for the journey path
    TYPE Red Hat Display 800 for titles, Red Hat Text for body, Red Hat Mono for code
    LAYOUT header with title and breadcrumb, full-bleed canvas, journeys bar at the bottom; journey steps open as a side panel (bottom sheet on phones) */
-:root{color-scheme:dark;--bg:#0b1433;--panel:#111c45;--panel2:#16235a;--ink:#eef1ff;--mute:#a9b3dc;--line:#2c3c80;--wire:#7f90d8;--hot:#e8452c;
---k-system:#6f80f5;--k-component:#4fc1c6;--k-leaf:#f7e463;--k-store:#c2b5ff;--k-actor:#eef1ff;--k-external:#8a93b8}
-:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-html,body{height:100%;margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.5 "Red Hat Text",system-ui,sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
-button{font:inherit;color:inherit}
-header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 20px;padding:14px max(2vw,16px) 10px;border-bottom:1px solid var(--line)}
-h1{font:800 clamp(22px,2.6vw,32px)/1.05 "Red Hat Display",system-ui,sans-serif;letter-spacing:-.02em;margin:0}
-.crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:2px;font-size:15px}
-.crumbs button{background:none;border:0;padding:6px 8px;border-radius:6px;cursor:pointer;color:var(--mute)}
-.crumbs button:hover{background:var(--panel2);color:var(--ink)}
-.crumbs button[aria-current]{color:var(--ink);font-weight:700}
-.crumbs span{color:var(--line)}
-.hint{margin-left:auto;font-size:13px;color:var(--mute)}
-main{display:grid;grid-template-columns:minmax(0,1fr) auto;min-height:0}
-#stage{position:relative;overflow:hidden;min-height:0}
-.scene{position:absolute;inset:0;overflow:auto;transform-origin:0 0}
-.canvas{position:relative}
-.wires{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
-.wires path{fill:none;stroke:var(--wire);stroke-width:1.5;opacity:.8}
-.wires path.dash{stroke-dasharray:5 5}
-.wires path.dot{stroke-dasharray:1.5 4;stroke-linecap:round}
-.wires path.hot{stroke:var(--hot);stroke-width:3;opacity:1}
-.wires path.dim{opacity:.25}
-.wires text{font-size:13px;fill:var(--mute);paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round}
-.wires text.hot{fill:#ffd2c9;font-weight:700}
-.frame{position:absolute;border:1px solid var(--line);border-radius:18px;background:color-mix(in srgb,var(--panel) 55%,transparent)}
-.frame .fh{position:absolute;left:18px;right:18px;top:12px;display:flex;gap:4px 10px;align-items:baseline;flex-wrap:wrap}
-.frame .fh .fs{flex-basis:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.frame .fh b{font:800 19px/1.1 "Red Hat Display",sans-serif}
-.frame .fh span{font-size:13px;color:var(--mute)}
-.box{position:absolute;display:flex;flex-direction:column;gap:2px;text-align:left;padding:10px 12px;border-radius:12px;border:1.5px solid var(--kc);background:var(--panel);cursor:pointer;overflow:hidden;transition:background .15s,box-shadow .15s}
-.box:hover{background:var(--panel2)}
-.box:focus-visible,.crumbs button:focus-visible,.jb button:focus-visible,.panel button:focus-visible,.tabs button:focus-visible,.link:focus-visible{outline:2px solid var(--k-leaf);outline-offset:2px}
-.box.ctx{opacity:.72;border-style:solid;background:transparent}
-.box.ctx:hover{opacity:1}
-.box.planned{border-style:dashed}
-.box.ring{box-shadow:0 0 0 3px var(--hot);opacity:1}
-.box>*{flex:none}
-.box .k{font-size:13px;color:var(--kc)}
-.box b{font:700 16px/1.2 "Red Hat Display",sans-serif;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
-.box b.long{font-size:14px}
-.frame .fh{z-index:1}
-.box .s{flex:none;font-size:13px;line-height:1.35;color:var(--mute);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.box .m{margin-top:auto;font-size:13px;color:var(--kc)}
-.k-system{--kc:var(--k-system)}.k-component,.k-daml-package{--kc:var(--k-component)}
-.k-endpoint,.k-ui,.k-workflow,.k-template{--kc:var(--k-leaf)}
-.k-store,.k-table,.k-queue{--kc:var(--k-store)}.k-actor{--kc:var(--k-actor)}.k-external{--kc:var(--k-external)}
-.chip{display:inline-block;font-size:13px;padding:1px 8px;border-radius:99px;border:1px solid var(--kc,var(--line));color:var(--kc,var(--mute))}
-.chip.plan{--kc:#ffb4a6;border-style:dashed}
-/* leaf detail: the code level */
-.detail{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);grid-template-areas:'h c' 'r c';grid-template-rows:auto 1fr;gap:0 28px;padding:24px max(2vw,16px) 40px;max-width:1400px}
-.detail h2{font:800 clamp(24px,3vw,34px)/1.05 "Red Hat Display",sans-serif;letter-spacing:-.02em;margin:8px 0 6px;overflow-wrap:anywhere}
-.detail .meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.detail .lead{font-size:17px;margin:4px 0 12px}
-.detail .desc{color:var(--mute);max-width:62ch}
-.detail .desc code,.detail li code{font:14px "Red Hat Mono",monospace;color:var(--ink);background:var(--panel2);padding:1px 5px;border-radius:4px}
-.detail h3{font:700 15px/1.2 "Red Hat Display",sans-serif;margin:20px 0 6px;color:var(--mute)}
-.rels{list-style:none;padding:0;margin:0;display:grid;gap:4px}
-.link{background:none;border:0;padding:4px 0;cursor:pointer;color:var(--ink);text-align:left;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
-.link:hover{text-decoration-color:var(--ink)}
-.rels small{color:var(--mute);font-size:13px}
-.dh{grid-area:h}.dr{grid-area:r}.detail .code{grid-area:c}
-.code{background:#070d24;border:1px solid var(--line);border-radius:14px;overflow:hidden;align-self:start}
-.tabs{display:flex;align-items:center;gap:4px;padding:8px;border-bottom:1px solid var(--line)}
-.tabs button{background:none;border:0;padding:8px 14px;border-radius:8px;cursor:pointer;color:var(--mute);min-height:40px}
-.tabs button[aria-selected=true]{background:var(--panel2);color:var(--ink);font-weight:700}
-.tabs .lang{margin-left:auto;font-size:13px;color:var(--mute)}
-.tabs .copy{border:1px solid var(--line)}
-pre{margin:0;padding:16px 18px;overflow:auto;max-height:68vh;font:14px/1.55 "Red Hat Mono",ui-monospace,monospace;tab-size:2}
-.empty{padding:22px;color:var(--mute)}
-/* journeys */
-.jb{display:flex;align-items:center;gap:8px;padding:10px max(2vw,16px);border-top:1px solid var(--line);overflow-x:auto}
-.jb>span{font:700 15px "Red Hat Display",sans-serif;margin-right:6px;flex:none}
-.jb button{flex:none;background:var(--panel);border:1px solid var(--line);border-radius:99px;padding:8px 16px;cursor:pointer;min-height:44px}
-.jb button small{color:var(--mute);margin-left:6px}
-.jb button[aria-pressed=true]{border-color:var(--hot);background:color-mix(in srgb,var(--hot) 18%,var(--panel))}
-.panel{width:340px;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
-.panel[hidden]{display:none}
-.ph{display:flex;align-items:center;gap:8px;padding:14px 16px;border-bottom:1px solid var(--line)}
-.ph b{font:800 18px/1.15 "Red Hat Display",sans-serif;flex:1}
-.ph button,.pn button{background:var(--panel2);border:1px solid var(--line);border-radius:8px;min-width:44px;min-height:40px;cursor:pointer}
-.steps{list-style:none;margin:0;padding:8px;overflow:auto;flex:1}
-.steps button{display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;width:100%;text-align:left;background:none;border:0;border-radius:10px;padding:9px 8px;cursor:pointer}
-.steps button:hover{background:var(--panel2)}
-.steps button[aria-current]{background:color-mix(in srgb,var(--hot) 20%,var(--panel))}
-.steps .n{font:700 14px "Red Hat Display",sans-serif;color:var(--hot);text-align:right}
-.steps .who{display:block;font-size:13px;color:var(--mute)}
-.pn{display:flex;gap:8px;padding:12px 16px;border-top:1px solid var(--line);align-items:center}
-.pn span{flex:1;text-align:center;font-size:13px;color:var(--mute)}
-/* quick jump */
-.find-btn{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px 10px;cursor:pointer;color:var(--mute);min-height:36px;font-size:14px}
-.find-btn:hover{color:var(--ink)}
-.find-btn kbd{font:12px "Red Hat Mono",monospace;border:1px solid var(--line);border-radius:4px;padding:0 5px;margin-left:6px}
-.find-btn:focus-visible,.hits button:focus-visible{outline:2px solid var(--k-leaf);outline-offset:2px}
-dialog.find{width:min(600px,92vw);padding:0;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);margin-top:10vh}
-dialog.find::backdrop{background:rgba(5,9,25,.6)}
-dialog.find input{width:100%;font:inherit;font-size:17px;padding:14px 16px;background:transparent;border:0;border-bottom:1px solid var(--line);color:var(--ink);outline:none}
-.hits{list-style:none;margin:0;padding:6px;max-height:55vh;overflow:auto}
-.hits button{display:block;width:100%;text-align:left;background:none;border:0;border-radius:8px;padding:8px 10px;cursor:pointer}
-.hits button[aria-selected=true],.hits button:hover{background:var(--panel2)}
-.hits .k{font-size:13px;color:var(--kc);margin-right:8px}
-.hits small{display:block;color:var(--mute);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-@media(max-width:760px){
-  .find-btn{margin-left:auto}
-  main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
-  .panel{width:auto;border-left:0;border-top:1px solid var(--line);max-height:42vh}
-  .detail{grid-template-columns:minmax(0,1fr);grid-template-areas:'h' 'c' 'r';row-gap:16px}
-  .hint{display:none}
-}
-@media (prefers-reduced-motion:reduce){.box{transition:none}}
-</style>
-</head>
-<body>
-<header>
-  <h1 id="title">Architecture</h1>
-  <nav class="crumbs" id="crumbs" aria-label="Zoom level"></nav>
-  <span class="hint">Click a box to zoom in · Esc to zoom out</span>
-  <button class="find-btn" id="findbtn" aria-label="Search the design" aria-keyshortcuts="/">Search<kbd>/</kbd></button>
-</header>
-<dialog class="find" id="find" aria-label="Jump to a node">
-  <input id="findq" type="search" placeholder="Jump to… (title, id or summary)" autocomplete="off" aria-controls="hits">
-  <ul class="hits" id="hits" role="listbox"></ul>
-</dialog>
-<main>
-  <div id="stage" aria-live="polite"></div>
-  <aside class="panel" id="panel" hidden>
-    <div class="ph"><b id="jtitle"></b><button id="jclose" aria-label="Close journey">✕</button></div>
-    <ol class="steps" id="steps"></ol>
-    <div class="pn"><button id="prev" aria-label="Previous step">←</button><span id="jpos"></span><button id="next" aria-label="Next step">→</button></div>
-  </aside>
-</main>
-<nav class="jb" id="jbar" aria-label="Journeys"><span>Journeys</span></nav>
-<script>
-{
-const D = /*__DESIGN__*/null;
-/*__LIVE__*/
+      :root {
+        color-scheme: dark;
+        --bg: #0b1433;
+        --panel: #111c45;
+        --panel2: #16235a;
+        --ink: #eef1ff;
+        --mute: #a9b3dc;
+        --line: #2c3c80;
+        --wire: #7f90d8;
+        --hot: #e8452c;
+        --k-system: #6f80f5;
+        --k-component: #4fc1c6;
+        --k-leaf: #f7e463;
+        --k-store: #c2b5ff;
+        --k-actor: #eef1ff;
+        --k-external: #8a93b8;
+      }
+      :root[data-theme='light'],
+      :root[data-theme='dark'] {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+      }
+      body {
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          16px/1.5 'Red Hat Text',
+          system-ui,
+          sans-serif;
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr) auto;
+        overflow: hidden;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+      }
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 6px 20px;
+        padding: 14px max(2vw, 16px) 10px;
+        border-bottom: 1px solid var(--line);
+      }
+      h1 {
+        font:
+          800 clamp(22px, 2.6vw, 32px)/1.05 'Red Hat Display',
+          system-ui,
+          sans-serif;
+        letter-spacing: -0.02em;
+        margin: 0;
+      }
+      .crumbs {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 2px;
+        font-size: 15px;
+      }
+      .crumbs button {
+        background: none;
+        border: 0;
+        padding: 6px 8px;
+        border-radius: 6px;
+        cursor: pointer;
+        color: var(--mute);
+      }
+      .crumbs button:hover {
+        background: var(--panel2);
+        color: var(--ink);
+      }
+      .crumbs button[aria-current] {
+        color: var(--ink);
+        font-weight: 700;
+      }
+      .crumbs span {
+        color: var(--line);
+      }
+      .hint {
+        margin-left: auto;
+        font-size: 13px;
+        color: var(--mute);
+      }
+      main {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        min-height: 0;
+      }
+      #stage {
+        position: relative;
+        overflow: hidden;
+        min-height: 0;
+      }
+      .scene {
+        position: absolute;
+        inset: 0;
+        overflow: auto;
+        transform-origin: 0 0;
+      }
+      .canvas {
+        position: relative;
+      }
+      .wires {
+        position: absolute;
+        left: 0;
+        top: 0;
+        pointer-events: none;
+        overflow: visible;
+      }
+      .wires path {
+        fill: none;
+        stroke: var(--wire);
+        stroke-width: 1.5;
+        opacity: 0.8;
+      }
+      .wires path.dash {
+        stroke-dasharray: 5 5;
+      }
+      .wires path.dot {
+        stroke-dasharray: 1.5 4;
+        stroke-linecap: round;
+      }
+      .wires path.hot {
+        stroke: var(--hot);
+        stroke-width: 3;
+        opacity: 1;
+      }
+      .wires path.dim {
+        opacity: 0.25;
+      }
+      .wires text {
+        font-size: 13px;
+        fill: var(--mute);
+        paint-order: stroke;
+        stroke: var(--bg);
+        stroke-width: 5px;
+        stroke-linejoin: round;
+      }
+      .wires text.hot {
+        fill: #ffd2c9;
+        font-weight: 700;
+      }
+      .frame {
+        position: absolute;
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        background: color-mix(in srgb, var(--panel) 55%, transparent);
+      }
+      .frame .fh {
+        position: absolute;
+        left: 18px;
+        right: 18px;
+        top: 12px;
+        display: flex;
+        gap: 4px 10px;
+        align-items: baseline;
+        flex-wrap: wrap;
+      }
+      .frame .fh .fs {
+        flex-basis: 100%;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .frame .fh b {
+        font:
+          800 19px/1.1 'Red Hat Display',
+          sans-serif;
+      }
+      .frame .fh span {
+        font-size: 13px;
+        color: var(--mute);
+      }
+      .box {
+        position: absolute;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        text-align: left;
+        padding: 10px 12px;
+        border-radius: 12px;
+        border: 1.5px solid var(--kc);
+        background: var(--panel);
+        cursor: pointer;
+        overflow: hidden;
+        transition:
+          background 0.15s,
+          box-shadow 0.15s;
+      }
+      .box:hover {
+        background: var(--panel2);
+      }
+      .box:focus-visible,
+      .crumbs button:focus-visible,
+      .jb button:focus-visible,
+      .panel button:focus-visible,
+      .tabs button:focus-visible,
+      .link:focus-visible {
+        outline: 2px solid var(--k-leaf);
+        outline-offset: 2px;
+      }
+      .box.ctx {
+        opacity: 0.72;
+        border-style: solid;
+        background: transparent;
+      }
+      .box.ctx:hover {
+        opacity: 1;
+      }
+      .box.planned {
+        border-style: dashed;
+      }
+      .box.ring {
+        box-shadow: 0 0 0 3px var(--hot);
+        opacity: 1;
+      }
+      .box > * {
+        flex: none;
+      }
+      .box .k {
+        font-size: 13px;
+        color: var(--kc);
+      }
+      .box b {
+        font:
+          700 16px/1.2 'Red Hat Display',
+          sans-serif;
+        display: -webkit-box;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        overflow-wrap: anywhere;
+      }
+      .box b.long {
+        font-size: 14px;
+      }
+      .frame .fh {
+        z-index: 1;
+      }
+      .box .s {
+        flex: none;
+        font-size: 13px;
+        line-height: 1.35;
+        color: var(--mute);
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+      .box .m {
+        margin-top: auto;
+        font-size: 13px;
+        color: var(--kc);
+      }
+      .k-system {
+        --kc: var(--k-system);
+      }
+      .k-component,
+      .k-daml-package {
+        --kc: var(--k-component);
+      }
+      .k-endpoint,
+      .k-ui,
+      .k-workflow,
+      .k-template {
+        --kc: var(--k-leaf);
+      }
+      .k-store,
+      .k-table,
+      .k-queue {
+        --kc: var(--k-store);
+      }
+      .k-actor {
+        --kc: var(--k-actor);
+      }
+      .k-external {
+        --kc: var(--k-external);
+      }
+      .chip {
+        display: inline-block;
+        font-size: 13px;
+        padding: 1px 8px;
+        border-radius: 99px;
+        border: 1px solid var(--kc, var(--line));
+        color: var(--kc, var(--mute));
+      }
+      .chip.plan {
+        --kc: #ffb4a6;
+        border-style: dashed;
+      }
+      /* leaf detail: the code level */
+      .detail {
+        display: grid;
+        grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+        grid-template-areas: 'h c' 'r c';
+        grid-template-rows: auto 1fr;
+        gap: 0 28px;
+        padding: 24px max(2vw, 16px) 40px;
+        max-width: 1400px;
+      }
+      .detail h2 {
+        font:
+          800 clamp(24px, 3vw, 34px)/1.05 'Red Hat Display',
+          sans-serif;
+        letter-spacing: -0.02em;
+        margin: 8px 0 6px;
+        overflow-wrap: anywhere;
+      }
+      .detail .meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+      }
+      .detail .lead {
+        font-size: 17px;
+        margin: 4px 0 12px;
+      }
+      .detail .desc {
+        color: var(--mute);
+        max-width: 62ch;
+      }
+      .detail .desc code,
+      .detail li code {
+        font:
+          14px 'Red Hat Mono',
+          monospace;
+        color: var(--ink);
+        background: var(--panel2);
+        padding: 1px 5px;
+        border-radius: 4px;
+      }
+      .detail h3 {
+        font:
+          700 15px/1.2 'Red Hat Display',
+          sans-serif;
+        margin: 20px 0 6px;
+        color: var(--mute);
+      }
+      .rels {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        display: grid;
+        gap: 4px;
+      }
+      .link {
+        background: none;
+        border: 0;
+        padding: 4px 0;
+        cursor: pointer;
+        color: var(--ink);
+        text-align: left;
+        text-decoration: underline;
+        text-decoration-color: var(--line);
+        text-underline-offset: 3px;
+      }
+      .link:hover {
+        text-decoration-color: var(--ink);
+      }
+      .rels small {
+        color: var(--mute);
+        font-size: 13px;
+      }
+      .dh {
+        grid-area: h;
+      }
+      .dr {
+        grid-area: r;
+      }
+      .detail .code {
+        grid-area: c;
+      }
+      .code {
+        background: #070d24;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        overflow: hidden;
+        align-self: start;
+      }
+      .tabs {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        padding: 8px;
+        border-bottom: 1px solid var(--line);
+      }
+      .tabs button {
+        background: none;
+        border: 0;
+        padding: 8px 14px;
+        border-radius: 8px;
+        cursor: pointer;
+        color: var(--mute);
+        min-height: 40px;
+      }
+      .tabs button[aria-selected='true'] {
+        background: var(--panel2);
+        color: var(--ink);
+        font-weight: 700;
+      }
+      .tabs .lang {
+        margin-left: auto;
+        font-size: 13px;
+        color: var(--mute);
+      }
+      .tabs .copy {
+        border: 1px solid var(--line);
+      }
+      pre {
+        margin: 0;
+        padding: 16px 18px;
+        overflow: auto;
+        max-height: 68vh;
+        font:
+          14px/1.55 'Red Hat Mono',
+          ui-monospace,
+          monospace;
+        tab-size: 2;
+      }
+      .empty {
+        padding: 22px;
+        color: var(--mute);
+      }
+      /* journeys */
+      .jb {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px max(2vw, 16px);
+        border-top: 1px solid var(--line);
+        overflow-x: auto;
+      }
+      .jb > span {
+        font:
+          700 15px 'Red Hat Display',
+          sans-serif;
+        margin-right: 6px;
+        flex: none;
+      }
+      .jb button {
+        flex: none;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 99px;
+        padding: 8px 16px;
+        cursor: pointer;
+        min-height: 44px;
+      }
+      .jb button small {
+        color: var(--mute);
+        margin-left: 6px;
+      }
+      .jb button[aria-pressed='true'] {
+        border-color: var(--hot);
+        background: color-mix(in srgb, var(--hot) 18%, var(--panel));
+      }
+      .panel {
+        width: 340px;
+        border-left: 1px solid var(--line);
+        background: var(--panel);
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+      }
+      .panel[hidden] {
+        display: none;
+      }
+      .ph {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 14px 16px;
+        border-bottom: 1px solid var(--line);
+      }
+      .ph b {
+        font:
+          800 18px/1.15 'Red Hat Display',
+          sans-serif;
+        flex: 1;
+      }
+      .ph button,
+      .pn button {
+        background: var(--panel2);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        min-width: 44px;
+        min-height: 40px;
+        cursor: pointer;
+      }
+      .steps {
+        list-style: none;
+        margin: 0;
+        padding: 8px;
+        overflow: auto;
+        flex: 1;
+      }
+      .steps button {
+        display: grid;
+        grid-template-columns: 28px minmax(0, 1fr);
+        gap: 8px;
+        width: 100%;
+        text-align: left;
+        background: none;
+        border: 0;
+        border-radius: 10px;
+        padding: 9px 8px;
+        cursor: pointer;
+      }
+      .steps button:hover {
+        background: var(--panel2);
+      }
+      .steps button[aria-current] {
+        background: color-mix(in srgb, var(--hot) 20%, var(--panel));
+      }
+      .steps .n {
+        font:
+          700 14px 'Red Hat Display',
+          sans-serif;
+        color: var(--hot);
+        text-align: right;
+      }
+      .steps .who {
+        display: block;
+        font-size: 13px;
+        color: var(--mute);
+      }
+      .pn {
+        display: flex;
+        gap: 8px;
+        padding: 12px 16px;
+        border-top: 1px solid var(--line);
+        align-items: center;
+      }
+      .pn span {
+        flex: 1;
+        text-align: center;
+        font-size: 13px;
+        color: var(--mute);
+      }
+      /* quick jump */
+      .find-btn {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 4px 10px;
+        cursor: pointer;
+        color: var(--mute);
+        min-height: 36px;
+        font-size: 14px;
+      }
+      .find-btn:hover {
+        color: var(--ink);
+      }
+      .find-btn kbd {
+        font:
+          12px 'Red Hat Mono',
+          monospace;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        padding: 0 5px;
+        margin-left: 6px;
+      }
+      .find-btn:focus-visible,
+      .hits button:focus-visible {
+        outline: 2px solid var(--k-leaf);
+        outline-offset: 2px;
+      }
+      dialog.find {
+        width: min(600px, 92vw);
+        padding: 0;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        background: var(--panel);
+        color: var(--ink);
+        margin-top: 10vh;
+      }
+      dialog.find::backdrop {
+        background: rgba(5, 9, 25, 0.6);
+      }
+      dialog.find input {
+        width: 100%;
+        font: inherit;
+        font-size: 17px;
+        padding: 14px 16px;
+        background: transparent;
+        border: 0;
+        border-bottom: 1px solid var(--line);
+        color: var(--ink);
+        outline: none;
+      }
+      .hits {
+        list-style: none;
+        margin: 0;
+        padding: 6px;
+        max-height: 55vh;
+        overflow: auto;
+      }
+      .hits button {
+        display: block;
+        width: 100%;
+        text-align: left;
+        background: none;
+        border: 0;
+        border-radius: 8px;
+        padding: 8px 10px;
+        cursor: pointer;
+      }
+      .hits button[aria-selected='true'],
+      .hits button:hover {
+        background: var(--panel2);
+      }
+      .hits .k {
+        font-size: 13px;
+        color: var(--kc);
+        margin-right: 8px;
+      }
+      .hits small {
+        display: block;
+        color: var(--mute);
+        font-size: 13px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      @media (max-width: 760px) {
+        .find-btn {
+          margin-left: auto;
+        }
+        main {
+          grid-template-columns: minmax(0, 1fr);
+          grid-template-rows: minmax(0, 1fr) auto;
+        }
+        .panel {
+          width: auto;
+          border-left: 0;
+          border-top: 1px solid var(--line);
+          max-height: 42vh;
+        }
+        .detail {
+          grid-template-columns: minmax(0, 1fr);
+          grid-template-areas: 'h' 'c' 'r';
+          row-gap: 16px;
+        }
+        .hint {
+          display: none;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .box {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1 id="title">Architecture</h1>
+      <nav class="crumbs" id="crumbs" aria-label="Zoom level"></nav>
+      <span class="hint">Click a box to zoom in · Esc to zoom out</span>
+      <button class="find-btn" id="findbtn" aria-label="Search the design" aria-keyshortcuts="/">
+        Search<kbd>/</kbd>
+      </button>
+    </header>
+    <dialog class="find" id="find" aria-label="Jump to a node">
+      <input
+        id="findq"
+        type="search"
+        placeholder="Jump to… (title, id or summary)"
+        autocomplete="off"
+        aria-controls="hits"
+      />
+      <ul class="hits" id="hits" role="listbox"></ul>
+    </dialog>
+    <main>
+      <div id="stage" aria-live="polite"></div>
+      <aside class="panel" id="panel" hidden>
+        <div class="ph"><b id="jtitle"></b><button id="jclose" aria-label="Close journey">✕</button></div>
+        <ol class="steps" id="steps"></ol>
+        <div class="pn">
+          <button id="prev" aria-label="Previous step">←</button><span id="jpos"></span
+          ><button id="next" aria-label="Next step">→</button>
+        </div>
+      </aside>
+    </main>
+    <nav class="jb" id="jbar" aria-label="Journeys"><span>Journeys</span></nav>
+    <script>
+      {
+        const D = /*__DESIGN__*/ null
+        /*__LIVE__*/
 
-// ── model ─────────────────────────────────────────────────
-const N = new Map();
-const walk = (list, parent) => {
-  for (const n of list || []) {
-    const id = parent ? parent + '.' + n.id : n.id;
-    const o = Object.assign({}, n, { id, parent: parent || null, kids: [] });
-    delete o.children;
-    N.set(id, o);
-    if (parent) N.get(parent).kids.push(id);
-    walk(n.children, id);
-  }
-};
-walk(D.nodes, null);
-const TOPS = D.nodes.map(n => n.id);
-const RELS = D.relations || [];
-const JOURNEYS = D.journeys || [];
-const depth = id => id.split('.').length;
-const chain = id => { const c = []; for (let x = id; x; x = N.get(x).parent) c.unshift(x); return c; };
-const within = (a, b) => b === a || b.startsWith(a + '.'); // a is ancestor-or-self of b
-const kidsOf = f => f ? N.get(f).kids : TOPS;
-const isLeaf = id => !N.get(id).kids.length;
+        // ── model ─────────────────────────────────────────────────
+        const N = new Map()
+        const walk = (list, parent) => {
+          for (const n of list || []) {
+            const id = parent ? parent + '.' + n.id : n.id
+            const o = Object.assign({}, n, { id, parent: parent || null, kids: [] })
+            delete o.children
+            N.set(id, o)
+            if (parent) N.get(parent).kids.push(id)
+            walk(n.children, id)
+          }
+        }
+        walk(D.nodes, null)
+        const TOPS = D.nodes.map(n => n.id)
+        const RELS = D.relations || []
+        const JOURNEYS = D.journeys || []
+        const depth = id => id.split('.').length
+        const chain = id => {
+          const c = []
+          for (let x = id; x; x = N.get(x).parent) c.unshift(x)
+          return c
+        }
+        const within = (a, b) => b === a || b.startsWith(a + '.') // a is ancestor-or-self of b
+        const kidsOf = f => (f ? N.get(f).kids : TOPS)
+        const isLeaf = id => !N.get(id).kids.length
 
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const inline = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
-const md = s => {
-  const out = []; let list = null;
-  for (const line of String(s || '').trim().split('\n')) {
-    const li = line.match(/^\s*[-*]\s+(.*)/);
-    if (li) { (list = list || []).push('<li>' + inline(li[1]) + '</li>'); continue; }
-    if (list) { out.push('<ul>' + list.join('') + '</ul>'); list = null; }
-    if (line.trim()) out.push('<p>' + inline(line) + '</p>');
-  }
-  if (list) out.push('<ul>' + list.join('') + '</ul>');
-  return out.join('').replace(/<\/p><p>/g, ' ');
-};
-const KIND = { actor: 'Actor', system: 'System', component: 'Component', ui: 'UI', endpoint: 'Endpoint', workflow: 'Workflow', store: 'Store', table: 'Table', queue: 'Queue', 'daml-package': 'Daml package', template: 'Daml template', external: 'External' };
-const OUT = { calls: 'Calls', reads: 'Reads', writes: 'Writes', emits: 'Emits to', triggers: 'Triggers', uses: 'Uses', interacts: 'Uses' };
-const IN = { calls: 'Called by', reads: 'Read by', writes: 'Written by', emits: 'Gets events from', triggers: 'Triggered by', uses: 'Used by', interacts: 'Used by' };
+        const esc = s =>
+          String(s ?? '').replace(
+            /[&<>"']/g,
+            c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+          )
+        const inline = s =>
+          esc(s)
+            .replace(/`([^`]+)`/g, '<code>$1</code>')
+            .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+        const md = s => {
+          const out = []
+          let list = null
+          for (const line of String(s || '')
+            .trim()
+            .split('\n')) {
+            const li = line.match(/^\s*[-*]\s+(.*)/)
+            if (li) {
+              ;(list = list || []).push('<li>' + inline(li[1]) + '</li>')
+              continue
+            }
+            if (list) {
+              out.push('<ul>' + list.join('') + '</ul>')
+              list = null
+            }
+            if (line.trim()) out.push('<p>' + inline(line) + '</p>')
+          }
+          if (list) out.push('<ul>' + list.join('') + '</ul>')
+          return out.join('').replace(/<\/p><p>/g, ' ')
+        }
+        const KIND = {
+          actor: 'Actor',
+          system: 'System',
+          component: 'Component',
+          ui: 'UI',
+          endpoint: 'Endpoint',
+          workflow: 'Workflow',
+          store: 'Store',
+          table: 'Table',
+          queue: 'Queue',
+          'daml-package': 'Daml package',
+          template: 'Daml template',
+          external: 'External',
+        }
+        const OUT = {
+          calls: 'Calls',
+          reads: 'Reads',
+          writes: 'Writes',
+          emits: 'Emits to',
+          triggers: 'Triggers',
+          uses: 'Uses',
+          interacts: 'Uses',
+        }
+        const IN = {
+          calls: 'Called by',
+          reads: 'Read by',
+          writes: 'Written by',
+          emits: 'Gets events from',
+          triggers: 'Triggered by',
+          uses: 'Used by',
+          interacts: 'Used by',
+        }
 
-// box that represents node id when the camera is on focus F (null = overview)
-const repIn = (id, F) => {
-  const c = chain(id);
-  if (!F) return c[0];
-  if (within(F, id) && id !== F) return c[depth(F)];
-  let k = Math.min(depth(F), c.length) - 1;
-  while (k < c.length - 1 && within(c[k], F)) k++;
-  return within(c[k], F) ? null : c[k];
-};
+        // box that represents node id when the camera is on focus F (null = overview)
+        const repIn = (id, F) => {
+          const c = chain(id)
+          if (!F) return c[0]
+          if (within(F, id) && id !== F) return c[depth(F)]
+          let k = Math.min(depth(F), c.length) - 1
+          while (k < c.length - 1 && within(c[k], F)) k++
+          return within(c[k], F) ? null : c[k]
+        }
 
-// ── state + routing (#wallet-gateway, #journey-signIn-2) ──
-const st = { focus: null, journey: null, step: 0, tab: 'pseudo' };
-const hashFor = () => st.journey && st.focus === stepFocus() ? `journey-${st.journey.id}-${st.step + 1}` : (st.focus || '').replace(/\./g, '-');
-const readHash = () => {
-  const h = decodeURIComponent(location.hash.slice(1));
-  const jm = h.match(/^journey-([A-Za-z0-9]+)-(\d+)$/);
-  const j = jm && JOURNEYS.find(x => x.id === jm[1]);
-  if (j) { st.journey = j; st.step = Math.min(Math.max(+jm[2] - 1, 0), j.steps.length - 1); st.focus = stepFocus(); return; }
-  st.journey = null;
-  const id = h.replace(/-/g, '.');
-  st.focus = N.has(id) ? id : null;
-};
-const receiver = s => s.back ? s.from : s.to;
-const sender = s => s.back ? s.to : s.from;
-const stepFocus = () => N.get(receiver(st.journey.steps[st.step])).parent;
+        // ── state + routing (#wallet-gateway, #journey-signIn-2) ──
+        const st = { focus: null, journey: null, step: 0, tab: 'pseudo' }
+        const hashFor = () =>
+          st.journey && st.focus === stepFocus()
+            ? `journey-${st.journey.id}-${st.step + 1}`
+            : (st.focus || '').replace(/\./g, '-')
+        const readHash = () => {
+          const h = decodeURIComponent(location.hash.slice(1))
+          const jm = h.match(/^journey-([A-Za-z0-9]+)-(\d+)$/)
+          const j = jm && JOURNEYS.find(x => x.id === jm[1])
+          if (j) {
+            st.journey = j
+            st.step = Math.min(Math.max(+jm[2] - 1, 0), j.steps.length - 1)
+            st.focus = stepFocus()
+            return
+          }
+          st.journey = null
+          const id = h.replace(/-/g, '.')
+          st.focus = N.has(id) ? id : null
+        }
+        const receiver = s => (s.back ? s.from : s.to)
+        const sender = s => (s.back ? s.to : s.from)
+        const stepFocus = () => N.get(receiver(st.journey.steps[st.step])).parent
 
-// ── layout ────────────────────────────────────────────────
-const stage = document.getElementById('stage');
-let current = null;
+        // ── layout ────────────────────────────────────────────────
+        const stage = document.getElementById('stage')
+        let current = null
 
-const sceneModel = F => {
-  const inner = kidsOf(F);
-  const edges = new Map();
-  for (const r of RELS) {
-    const ra = repIn(r.from, F), rb = repIn(r.to, F);
-    const inA = !F || within(F, r.from) && r.from !== F, inB = !F || within(F, r.to) && r.to !== F;
-    if (!(inA || inB) || !ra || !rb || ra === rb) continue;
-    const key = ra + '>' + rb;
-    if (!edges.has(key)) edges.set(key, { a: ra, b: rb, rels: [] });
-    edges.get(key).rels.push(r);
-  }
-  const ctx = new Map(); // context id → {in, out}
-  for (const e of edges.values()) for (const [x, dir] of [[e.a, 'out'], [e.b, 'in']]) {
-    if (inner.includes(x)) continue;
-    if (!ctx.has(x)) ctx.set(x, { in: 0, out: 0 });
-    ctx.get(x)[dir === 'out' ? 'in' : 'out']++; // ctx sends → incoming to frame
-  }
-  let left = [], right = [], center = inner;
-  if (!F) {
-    left = inner.filter(id => N.get(id).kind === 'actor');
-    right = inner.filter(id => N.get(id).kind === 'external');
-    center = inner.filter(id => !left.includes(id) && !right.includes(id));
-  } else {
-    for (const [id, c] of ctx) (N.get(id).kind === 'actor' || c.in > c.out ? left : right).push(id);
-  }
-  return { F, center, left, right, edges: [...edges.values()] };
-};
+        const sceneModel = F => {
+          const inner = kidsOf(F)
+          const edges = new Map()
+          for (const r of RELS) {
+            const ra = repIn(r.from, F),
+              rb = repIn(r.to, F)
+            const inA = !F || (within(F, r.from) && r.from !== F),
+              inB = !F || (within(F, r.to) && r.to !== F)
+            if (!(inA || inB) || !ra || !rb || ra === rb) continue
+            const key = ra + '>' + rb
+            if (!edges.has(key)) edges.set(key, { a: ra, b: rb, rels: [] })
+            edges.get(key).rels.push(r)
+          }
+          const ctx = new Map() // context id → {in, out}
+          for (const e of edges.values())
+            for (const [x, dir] of [
+              [e.a, 'out'],
+              [e.b, 'in'],
+            ]) {
+              if (inner.includes(x)) continue
+              if (!ctx.has(x)) ctx.set(x, { in: 0, out: 0 })
+              ctx.get(x)[dir === 'out' ? 'in' : 'out']++ // ctx sends → incoming to frame
+            }
+          let left = [],
+            right = [],
+            center = inner
+          if (!F) {
+            left = inner.filter(id => N.get(id).kind === 'actor')
+            right = inner.filter(id => N.get(id).kind === 'external')
+            center = inner.filter(id => !left.includes(id) && !right.includes(id))
+          } else {
+            for (const [id, c] of ctx) (N.get(id).kind === 'actor' || c.in > c.out ? left : right).push(id)
+          }
+          return { F, center, left, right, edges: [...edges.values()] }
+        }
 
-const layout = (m, W, H) => {
-  const narrow = W < 640, P = narrow ? 12 : 24, pos = new Map();
-  const sw = Math.round(Math.min(220, Math.max(150, W * 0.16))), gapX = narrow ? 0 : 84;
-  const framed = !!m.F;
-  const head = framed ? 70 : 0, pad = framed ? 22 : 0;
-  // side columns (rows when narrow)
-  const placeSide = (ids, x, top, bottom, maxH) => {
-    if (!ids.length) return;
-    const h = Math.min(maxH, Math.max(74, (bottom - top - 16 * (ids.length - 1)) / ids.length));
-    const total = ids.length * h + (ids.length - 1) * 16;
-    let y = top + Math.max(0, (bottom - top - total) / 2);
-    for (const id of ids) { pos.set(id, { x, y, w: sw, h, ctx: !!m.F }); y += h + 16; }
-  };
-  const placeRow = (ids, y) => {
-    const w = Math.min(200, (W - 2 * P - 12 * (ids.length - 1)) / Math.max(ids.length, 1));
-    let x = P + Math.max(0, (W - 2 * P - ids.length * w - 12 * (ids.length - 1)) / 2);
-    for (const id of ids) { pos.set(id, { x, y, w, h: 84, ctx: !!m.F }); x += w + 12; }
-  };
-  let fx, fy, fw, fh;
-  if (narrow) {
-    let y = P;
-    if (m.left.length) { placeRow(m.left, y); y += 84 + 44; }
-    fx = P; fy = y; fw = W - 2 * P;
-  } else {
-    const lw = m.left.length ? sw + gapX : 0, rw = m.right.length ? sw + gapX : 0;
-    fx = P + lw; fy = P; fw = W - 2 * P - lw - rw;
-  }
-  // grid for the focus' children
-  const n = m.center.length, availW = fw - 2 * pad, gap = narrow ? 28 : 56;
-  let best = null;
-  for (let c = 1; c <= n; c++) {
-    const rows = Math.ceil(n / c), cw = (availW - gap * (c - 1)) / c;
-    const ch = ((narrow ? 1e9 : H - 2 * P - head - pad) - gap * (rows - 1)) / rows;
-    const score = Math.min(cw / 240, Math.min(ch, 140) / 112);
-    if (!best || score > best.score + 0.01) best = { c, rows, cw, ch, score };
-  }
-  const bw = Math.min(best.cw, 280), bh = Math.max(96, Math.min(best.ch, 132));
-  const gridW = best.c * bw + (best.c - 1) * gap, gridH = best.rows * bh + (best.rows - 1) * gap;
-  fh = narrow ? gridH + head + pad * 2 : Math.max(H - 2 * P, gridH + head + pad * 2);
-  const gx = fx + pad + (availW - gridW) / 2, gy = fy + head + Math.max(pad, (fh - head - gridH) / 2 - (framed ? 0 : 0));
-  m.center.forEach((id, i) => {
-    const r = Math.floor(i / best.c), c = i % best.c;
-    const inRow = Math.min(best.c, n - r * best.c), off = (best.c - inRow) * (bw + gap) / 2;
-    pos.set(id, { x: gx + off + c * (bw + gap), y: gy + r * (bh + gap), w: bw, h: bh });
-  });
-  let sceneH = Math.max(H, fy + fh + P);
-  if (narrow) {
-    if (m.right.length) { placeRow(m.right, fy + fh + 44); sceneH = fy + fh + 44 + 84 + P; }
-  } else {
-    placeSide(m.left, P, fy + head, fy + fh, Math.max(bh, 112));
-    placeSide(m.right, W - P - sw, fy + head, fy + fh, Math.max(bh, 112));
-  }
-  return { pos, frame: framed ? { x: fx, y: fy, w: fw, h: fh } : null, W, H: sceneH };
-};
+        const layout = (m, W, H) => {
+          const narrow = W < 640,
+            P = narrow ? 12 : 24,
+            pos = new Map()
+          const sw = Math.round(Math.min(220, Math.max(150, W * 0.16))),
+            gapX = narrow ? 0 : 84
+          const framed = !!m.F
+          const head = framed ? 70 : 0,
+            pad = framed ? 22 : 0
+          // side columns (rows when narrow)
+          const placeSide = (ids, x, top, bottom, maxH) => {
+            if (!ids.length) return
+            const h = Math.min(maxH, Math.max(74, (bottom - top - 16 * (ids.length - 1)) / ids.length))
+            const total = ids.length * h + (ids.length - 1) * 16
+            let y = top + Math.max(0, (bottom - top - total) / 2)
+            for (const id of ids) {
+              pos.set(id, { x, y, w: sw, h, ctx: !!m.F })
+              y += h + 16
+            }
+          }
+          const placeRow = (ids, y) => {
+            const w = Math.min(200, (W - 2 * P - 12 * (ids.length - 1)) / Math.max(ids.length, 1))
+            let x = P + Math.max(0, (W - 2 * P - ids.length * w - 12 * (ids.length - 1)) / 2)
+            for (const id of ids) {
+              pos.set(id, { x, y, w, h: 84, ctx: !!m.F })
+              x += w + 12
+            }
+          }
+          let fx, fy, fw, fh
+          if (narrow) {
+            let y = P
+            if (m.left.length) {
+              placeRow(m.left, y)
+              y += 84 + 44
+            }
+            fx = P
+            fy = y
+            fw = W - 2 * P
+          } else {
+            const lw = m.left.length ? sw + gapX : 0,
+              rw = m.right.length ? sw + gapX : 0
+            fx = P + lw
+            fy = P
+            fw = W - 2 * P - lw - rw
+          }
+          // grid for the focus' children
+          const n = m.center.length,
+            availW = fw - 2 * pad,
+            gap = narrow ? 28 : 56
+          let best = null
+          for (let c = 1; c <= n; c++) {
+            const rows = Math.ceil(n / c),
+              cw = (availW - gap * (c - 1)) / c
+            const ch = ((narrow ? 1e9 : H - 2 * P - head - pad) - gap * (rows - 1)) / rows
+            const score = Math.min(cw / 240, Math.min(ch, 140) / 112)
+            if (!best || score > best.score + 0.01) best = { c, rows, cw, ch, score }
+          }
+          const bw = Math.min(best.cw, 280),
+            bh = Math.max(96, Math.min(best.ch, 132))
+          const gridW = best.c * bw + (best.c - 1) * gap,
+            gridH = best.rows * bh + (best.rows - 1) * gap
+          fh = narrow ? gridH + head + pad * 2 : Math.max(H - 2 * P, gridH + head + pad * 2)
+          const gx = fx + pad + (availW - gridW) / 2,
+            gy = fy + head + Math.max(pad, (fh - head - gridH) / 2 - (framed ? 0 : 0))
+          m.center.forEach((id, i) => {
+            const r = Math.floor(i / best.c),
+              c = i % best.c
+            const inRow = Math.min(best.c, n - r * best.c),
+              off = ((best.c - inRow) * (bw + gap)) / 2
+            pos.set(id, { x: gx + off + c * (bw + gap), y: gy + r * (bh + gap), w: bw, h: bh })
+          })
+          let sceneH = Math.max(H, fy + fh + P)
+          if (narrow) {
+            if (m.right.length) {
+              placeRow(m.right, fy + fh + 44)
+              sceneH = fy + fh + 44 + 84 + P
+            }
+          } else {
+            placeSide(m.left, P, fy + head, fy + fh, Math.max(bh, 112))
+            placeSide(m.right, W - P - sw, fy + head, fy + fh, Math.max(bh, 112))
+          }
+          return { pos, frame: framed ? { x: fx, y: fy, w: fw, h: fh } : null, W, H: sceneH }
+        }
 
-// ── drawing ───────────────────────────────────────────────
-const anchor = (r, tx, ty) => {
-  const cx = r.x + r.w / 2, cy = r.y + r.h / 2, dx = tx - cx, dy = ty - cy;
-  const t = Math.min(dx ? (r.w / 2 + 4) / Math.abs(dx) : Infinity, dy ? (r.h / 2 + 4) / Math.abs(dy) : Infinity);
-  return [cx + dx * t, cy + dy * t];
-};
-const wire = (A, B, bend) => {
-  const [ax, ay] = anchor(A, B.x + B.w / 2, B.y + B.h / 2), [bx, by] = anchor(B, A.x + A.w / 2, A.y + A.h / 2);
-  const mx = (ax + bx) / 2, my = (ay + by) / 2, len = Math.hypot(bx - ax, by - ay) || 1;
-  const nx = -(by - ay) / len * bend, ny = (bx - ax) / len * bend;
-  const cx = mx + nx * 2, cy = my + ny * 2;
-  const at = t => [(1 - t) ** 2 * ax + 2 * (1 - t) * t * cx + t ** 2 * bx, (1 - t) ** 2 * ay + 2 * (1 - t) * t * cy + t ** 2 * by];
-  return { d: `M${ax},${ay} Q${cx},${cy} ${bx},${by}`, lx: mx + nx, ly: my + ny, at, side: Math.sign(nx) };
-};
-// place a label on the wire where it overlaps no box and no other label
-const placeLabel = (w, text, rects, taken) => {
-  const lw = text.length * 7 + 8, lh = 18;
-  const hit = (x, y) => [...rects, ...taken].some(r => x - lw / 2 < r.x + r.w && x + lw / 2 > r.x && y - lh / 2 < r.y + r.h && y + lh / 2 > r.y);
-  for (const t of [0.5, 0.4, 0.6, 0.3, 0.7, 0.22, 0.78]) {
-    let [x, y] = w.at(t);
-    if (w.side) x += w.side * (lw / 2 + 6);
-    if (!hit(x, y)) { taken.push({ x: x - lw / 2, y: y - lh / 2, w: lw, h: lh }); return [x, y]; }
-  }
-  return null; // no clear spot: the wire keeps its tooltip
-};
-const edgeLabel = e => {
-  if (e.rels.length === 1) return e.rels[0].label || e.rels[0].kind;
-  const kinds = {};
-  for (const r of e.rels) kinds[r.kind] = (kinds[r.kind] || 0) + 1;
-  return Object.entries(kinds).map(([k, n]) => n > 1 ? `${k} ×${n}` : k).join(', ');
-};
-const short = (s, max) => s.length > max ? s.slice(0, max - 1) + '…' : s;
-const STYLE = { reads: 'dash', writes: '', emits: 'dot', triggers: 'dot', uses: 'dash' };
+        // ── drawing ───────────────────────────────────────────────
+        const anchor = (r, tx, ty) => {
+          const cx = r.x + r.w / 2,
+            cy = r.y + r.h / 2,
+            dx = tx - cx,
+            dy = ty - cy
+          const t = Math.min(dx ? (r.w / 2 + 4) / Math.abs(dx) : Infinity, dy ? (r.h / 2 + 4) / Math.abs(dy) : Infinity)
+          return [cx + dx * t, cy + dy * t]
+        }
+        const wire = (A, B, bend) => {
+          const [ax, ay] = anchor(A, B.x + B.w / 2, B.y + B.h / 2),
+            [bx, by] = anchor(B, A.x + A.w / 2, A.y + A.h / 2)
+          const mx = (ax + bx) / 2,
+            my = (ay + by) / 2,
+            len = Math.hypot(bx - ax, by - ay) || 1
+          const nx = (-(by - ay) / len) * bend,
+            ny = ((bx - ax) / len) * bend
+          const cx = mx + nx * 2,
+            cy = my + ny * 2
+          const at = t => [
+            (1 - t) ** 2 * ax + 2 * (1 - t) * t * cx + t ** 2 * bx,
+            (1 - t) ** 2 * ay + 2 * (1 - t) * t * cy + t ** 2 * by,
+          ]
+          return { d: `M${ax},${ay} Q${cx},${cy} ${bx},${by}`, lx: mx + nx, ly: my + ny, at, side: Math.sign(nx) }
+        }
+        // place a label on the wire where it overlaps no box and no other label
+        const placeLabel = (w, text, rects, taken) => {
+          const lw = text.length * 7 + 8,
+            lh = 18
+          const hit = (x, y) =>
+            [...rects, ...taken].some(
+              r => x - lw / 2 < r.x + r.w && x + lw / 2 > r.x && y - lh / 2 < r.y + r.h && y + lh / 2 > r.y,
+            )
+          for (const t of [0.5, 0.4, 0.6, 0.3, 0.7, 0.22, 0.78]) {
+            let [x, y] = w.at(t)
+            if (w.side) x += w.side * (lw / 2 + 6)
+            if (!hit(x, y)) {
+              taken.push({ x: x - lw / 2, y: y - lh / 2, w: lw, h: lh })
+              return [x, y]
+            }
+          }
+          return null // no clear spot: the wire keeps its tooltip
+        }
+        const edgeLabel = e => {
+          if (e.rels.length === 1) return e.rels[0].label || e.rels[0].kind
+          const kinds = {}
+          for (const r of e.rels) kinds[r.kind] = (kinds[r.kind] || 0) + 1
+          return Object.entries(kinds)
+            .map(([k, n]) => (n > 1 ? `${k} ×${n}` : k))
+            .join(', ')
+        }
+        const short = (s, max) => (s.length > max ? s.slice(0, max - 1) + '…' : s)
+        const STYLE = { reads: 'dash', writes: '', emits: 'dot', triggers: 'dot', uses: 'dash' }
 
-const boxHtml = (id, p) => {
-  const n = N.get(id), kids = n.kids.length;
-  const more = kids ? `${kids} inside ›` : (n.code ? 'Code ›' : 'Details ›');
-  const where = p.ctx && n.parent ? `<span class="s">in ${esc(N.get(n.parent).title)}</span>` : `<span class="s">${esc(n.summary)}</span>`;
-  return `<button class="box k-${esc(n.kind)}${p.ctx ? ' ctx' : ''}${n.status === 'planned' ? ' planned' : ''}" data-id="${esc(id)}" style="left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px" title="${esc(n.summary)}">
-    <span class="k">${KIND[n.kind] || esc(n.kind)}${n.status === 'planned' ? ' · planned' : ''}</span><b${n.title.length > 22 ? ' class="long"' : ''}>${esc(n.title).replace(/\//g, '/<wbr>')}</b>${p.h >= 90 ? where : ''}<span class="m">${more}</span></button>`;
-};
+        const boxHtml = (id, p) => {
+          const n = N.get(id),
+            kids = n.kids.length
+          const more = kids ? `${kids} inside ›` : n.code ? 'Code ›' : 'Details ›'
+          const where =
+            p.ctx && n.parent
+              ? `<span class="s">in ${esc(N.get(n.parent).title)}</span>`
+              : `<span class="s">${esc(n.summary)}</span>`
+          return `<button class="box k-${esc(n.kind)}${p.ctx ? ' ctx' : ''}${n.status === 'planned' ? ' planned' : ''}" data-id="${esc(id)}" style="left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px" title="${esc(n.summary)}">
+    <span class="k">${KIND[n.kind] || esc(n.kind)}${n.status === 'planned' ? ' · planned' : ''}</span><b${n.title.length > 22 ? ' class="long"' : ''}>${esc(n.title).replace(/\//g, '/<wbr>')}</b>${p.h >= 90 ? where : ''}<span class="m">${more}</span></button>`
+        }
 
-const renderGraph = (F, el) => {
-  const W = stage.clientWidth, H = stage.clientHeight;
-  const m = sceneModel(F), L = layout(m, W, H);
-  const step = st.journey && st.journey.steps[st.step];
-  const hot = step && { a: repIn(sender(step), F), b: repIn(receiver(step), F) };
-  const seen = new Set(m.edges.map(e => e.a + '>' + e.b));
-  let svg = '';
-  const labels = [], taken = [];
-  const rects = [...L.pos.values()].map(p => ({ x: p.x - 4, y: p.y - 4, w: p.w + 8, h: p.h + 8 }));
-  if (L.frame) rects.push({ x: L.frame.x, y: L.frame.y, w: L.frame.w, h: 66 });
-  for (const e of m.edges) {
-    const A = L.pos.get(e.a), B = L.pos.get(e.b);
-    if (!A || !B || W < 640) continue;
-    const isHot = hot && ((e.a === hot.a && e.b === hot.b) || (e.a === hot.b && e.b === hot.a));
-    const w = wire(A, B, seen.has(e.b + '>' + e.a) ? 14 : 0);
-    const cls = (e.rels.length === 1 ? STYLE[e.rels[0].kind] || '' : '') + (hot ? ' dim' : '');
-    svg += `<path class="${cls}" d="${w.d}" marker-end="url(#ah)"><title>${esc(e.rels.map(r => `${r.kind}: ${r.label || ''}`).join('\n'))}</title></path>`;
-    const txt = short(edgeLabel(e), 30), xy = !isHot && W >= 640 && placeLabel(w, txt, rects, taken);
-    if (xy) labels.push(`<text x="${xy[0]}" y="${xy[1] + 4}" text-anchor="middle"${hot ? ' opacity=".35"' : ''}>${esc(txt)}</text>`);
-  }
-  if (hot && hot.a && hot.b && hot.a !== hot.b && L.pos.get(hot.a) && L.pos.get(hot.b)) {
-    const w = wire(L.pos.get(hot.a), L.pos.get(hot.b), 0);
-    svg += `<path class="hot" d="${w.d}" marker-end="url(#ahh)"></path>`;
-    const txt = `${st.step + 1}. ${short(step.label || '', 40)}`, xy = placeLabel(w, txt, rects, taken) || [w.lx, w.ly - 8];
-    if (W >= 640) labels.push(`<text class="hot" x="${xy[0]}" y="${xy[1] + 4}" text-anchor="middle">${esc(txt)}</text>`);
-  }
-  const defs = `<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#7f90d8"/></marker>
-    <marker id="ahh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#e8452c"/></marker></defs>`;
-  const fn = F && N.get(F);
-  const frame = L.frame ? `<div class="frame" style="left:${L.frame.x}px;top:${L.frame.y}px;width:${L.frame.w}px;height:${L.frame.h}px"><div class="fh k-${esc(fn.kind)}"><b>${esc(fn.title)}</b><span class="chip">${KIND[fn.kind] || esc(fn.kind)}</span>${fn.tech ? `<span>${esc(fn.tech)}</span>` : ''}<span class="fs">${esc(fn.summary)}</span></div></div>` : '';
-  const boxes = [...L.pos].map(([id, p]) => boxHtml(id, p)).join('');
-  el.innerHTML = `<div class="canvas" style="width:${L.W}px;height:${L.H}px">${frame}<svg class="wires" width="${L.W}" height="${L.H}">${defs}${svg}${labels.join('')}</svg>${boxes}</div>`;
-  if (hot) for (const id of [hot.a, hot.b]) el.querySelector(`.box[data-id="${CSS.escape(id || '')}"]`)?.classList.add('ring');
-  const tgt = hot && hot.b && el.querySelector(`.box[data-id="${CSS.escape(hot.b)}"]`);
-  if (tgt) { const p = L.pos.get(hot.b); el.scrollTop = Math.max(0, p.y + p.h / 2 - el.clientHeight / 2); }
-  for (const b of el.querySelectorAll('.box')) {
-    const sEl = b.querySelector('.s');
-    if (!sEl) continue;
-    const used = [...b.children].filter(c => c !== sEl).reduce((h, c) => h + c.offsetHeight, 0) + 20 + 2 * (b.children.length - 1);
-    const lines = Math.min(2, Math.floor((b.clientHeight - used) / 17.5));
-    if (lines < 1) sEl.style.display = 'none'; else sEl.style.webkitLineClamp = String(lines);
-  }
-};
+        const renderGraph = (F, el) => {
+          const W = stage.clientWidth,
+            H = stage.clientHeight
+          const m = sceneModel(F),
+            L = layout(m, W, H)
+          const step = st.journey && st.journey.steps[st.step]
+          const hot = step && { a: repIn(sender(step), F), b: repIn(receiver(step), F) }
+          const seen = new Set(m.edges.map(e => e.a + '>' + e.b))
+          let svg = ''
+          const labels = [],
+            taken = []
+          const rects = [...L.pos.values()].map(p => ({ x: p.x - 4, y: p.y - 4, w: p.w + 8, h: p.h + 8 }))
+          if (L.frame) rects.push({ x: L.frame.x, y: L.frame.y, w: L.frame.w, h: 66 })
+          for (const e of m.edges) {
+            const A = L.pos.get(e.a),
+              B = L.pos.get(e.b)
+            if (!A || !B || W < 640) continue
+            const isHot = hot && ((e.a === hot.a && e.b === hot.b) || (e.a === hot.b && e.b === hot.a))
+            const w = wire(A, B, seen.has(e.b + '>' + e.a) ? 14 : 0)
+            const cls = (e.rels.length === 1 ? STYLE[e.rels[0].kind] || '' : '') + (hot ? ' dim' : '')
+            svg += `<path class="${cls}" d="${w.d}" marker-end="url(#ah)"><title>${esc(e.rels.map(r => `${r.kind}: ${r.label || ''}`).join('\n'))}</title></path>`
+            const txt = short(edgeLabel(e), 30),
+              xy = !isHot && W >= 640 && placeLabel(w, txt, rects, taken)
+            if (xy)
+              labels.push(
+                `<text x="${xy[0]}" y="${xy[1] + 4}" text-anchor="middle"${hot ? ' opacity=".35"' : ''}>${esc(txt)}</text>`,
+              )
+          }
+          if (hot && hot.a && hot.b && hot.a !== hot.b && L.pos.get(hot.a) && L.pos.get(hot.b)) {
+            const w = wire(L.pos.get(hot.a), L.pos.get(hot.b), 0)
+            svg += `<path class="hot" d="${w.d}" marker-end="url(#ahh)"></path>`
+            const txt = `${st.step + 1}. ${short(step.label || '', 40)}`,
+              xy = placeLabel(w, txt, rects, taken) || [w.lx, w.ly - 8]
+            if (W >= 640)
+              labels.push(`<text class="hot" x="${xy[0]}" y="${xy[1] + 4}" text-anchor="middle">${esc(txt)}</text>`)
+          }
+          const defs = `<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#7f90d8"/></marker>
+    <marker id="ahh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#e8452c"/></marker></defs>`
+          const fn = F && N.get(F)
+          const frame = L.frame
+            ? `<div class="frame" style="left:${L.frame.x}px;top:${L.frame.y}px;width:${L.frame.w}px;height:${L.frame.h}px"><div class="fh k-${esc(fn.kind)}"><b>${esc(fn.title)}</b><span class="chip">${KIND[fn.kind] || esc(fn.kind)}</span>${fn.tech ? `<span>${esc(fn.tech)}</span>` : ''}<span class="fs">${esc(fn.summary)}</span></div></div>`
+            : ''
+          const boxes = [...L.pos].map(([id, p]) => boxHtml(id, p)).join('')
+          el.innerHTML = `<div class="canvas" style="width:${L.W}px;height:${L.H}px">${frame}<svg class="wires" width="${L.W}" height="${L.H}">${defs}${svg}${labels.join('')}</svg>${boxes}</div>`
+          if (hot)
+            for (const id of [hot.a, hot.b])
+              el.querySelector(`.box[data-id="${CSS.escape(id || '')}"]`)?.classList.add('ring')
+          const tgt = hot && hot.b && el.querySelector(`.box[data-id="${CSS.escape(hot.b)}"]`)
+          if (tgt) {
+            const p = L.pos.get(hot.b)
+            el.scrollTop = Math.max(0, p.y + p.h / 2 - el.clientHeight / 2)
+          }
+          for (const b of el.querySelectorAll('.box')) {
+            const sEl = b.querySelector('.s')
+            if (!sEl) continue
+            const used =
+              [...b.children].filter(c => c !== sEl).reduce((h, c) => h + c.offsetHeight, 0) +
+              20 +
+              2 * (b.children.length - 1)
+            const lines = Math.min(2, Math.floor((b.clientHeight - used) / 17.5))
+            if (lines < 1) sEl.style.display = 'none'
+            else sEl.style.webkitLineClamp = String(lines)
+          }
+        }
 
-const renderLeaf = (id, el) => {
-  const n = N.get(id);
-  const group = (rels, side, names) => {
-    const g = {};
-    for (const r of rels) (g[names[r.kind]] = g[names[r.kind]] || []).push(r);
-    return Object.entries(g).map(([h, rs]) => `<h3>${h}</h3><ul class="rels">${rs.map(r => {
-      const o = r[side];
-      return `<li><button class="link" data-go="${esc(o)}">${esc(N.get(o).title)}</button> <small>${esc(r.label || '')}</small></li>`;
-    }).join('')}</ul>`).join('');
-  };
-  const outs = group(RELS.filter(r => r.from === id), 'to', OUT), ins = group(RELS.filter(r => r.to === id), 'from', IN);
-  const inJ = [];
-  for (const j of JOURNEYS) j.steps.forEach((s, i) => { if (s.from === id || s.to === id) inJ.push({ j, i }); });
-  const journeys = inJ.length ? `<h3>In journeys</h3><ul class="rels">${inJ.map(({ j, i }) => `<li><button class="link" data-journey="${esc(j.id)}" data-step="${i}">${esc(j.title)}, step ${i + 1}</button> <small>${esc(j.steps[i].label || '')}</small></li>`).join('')}</ul>` : '';
-  const c = n.code || {};
-  const has = { pseudo: !!c.pseudo, snippet: !!(c.snippet && c.snippet.source) };
-  if (!has[st.tab]) st.tab = has.pseudo ? 'pseudo' : 'snippet';
-  const body = st.tab === 'pseudo' ? c.pseudo : c.snippet && c.snippet.source;
-  const code = has.pseudo || has.snippet
-    ? `<div class="code"><div class="tabs" role="tablist">
+        const renderLeaf = (id, el) => {
+          const n = N.get(id)
+          const group = (rels, side, names) => {
+            const g = {}
+            for (const r of rels) (g[names[r.kind]] = g[names[r.kind]] || []).push(r)
+            return Object.entries(g)
+              .map(
+                ([h, rs]) =>
+                  `<h3>${h}</h3><ul class="rels">${rs
+                    .map(r => {
+                      const o = r[side]
+                      return `<li><button class="link" data-go="${esc(o)}">${esc(N.get(o).title)}</button> <small>${esc(r.label || '')}</small></li>`
+                    })
+                    .join('')}</ul>`,
+              )
+              .join('')
+          }
+          const outs = group(
+              RELS.filter(r => r.from === id),
+              'to',
+              OUT,
+            ),
+            ins = group(
+              RELS.filter(r => r.to === id),
+              'from',
+              IN,
+            )
+          const inJ = []
+          for (const j of JOURNEYS)
+            j.steps.forEach((s, i) => {
+              if (s.from === id || s.to === id) inJ.push({ j, i })
+            })
+          const journeys = inJ.length
+            ? `<h3>In journeys</h3><ul class="rels">${inJ.map(({ j, i }) => `<li><button class="link" data-journey="${esc(j.id)}" data-step="${i}">${esc(j.title)}, step ${i + 1}</button> <small>${esc(j.steps[i].label || '')}</small></li>`).join('')}</ul>`
+            : ''
+          const c = n.code || {}
+          const has = { pseudo: !!c.pseudo, snippet: !!(c.snippet && c.snippet.source) }
+          if (!has[st.tab]) st.tab = has.pseudo ? 'pseudo' : 'snippet'
+          const body = st.tab === 'pseudo' ? c.pseudo : c.snippet && c.snippet.source
+          const code =
+            has.pseudo || has.snippet
+              ? `<div class="code"><div class="tabs" role="tablist">
         <button role="tab" data-tab="pseudo" aria-selected="${st.tab === 'pseudo'}"${has.pseudo ? '' : ' disabled'}>Pseudocode</button>
         <button role="tab" data-tab="snippet" aria-selected="${st.tab === 'snippet'}"${has.snippet ? '' : ' disabled'}>Snippet</button>
         <span class="lang">${st.tab === 'snippet' ? esc(c.snippet.lang) : 'pseudo'}</span><button class="copy" id="copy">Copy</button></div>
         <pre><code>${esc(body || '')}</code></pre></div>`
-    : `<div class="code"><div class="empty">${n.kind === 'actor' ? 'A person, not code. Pick one of their journeys on the left.' : 'Data or third-party element: there is no code to write at this level.'}</div></div>`;
-  el.innerHTML = `<div class="detail k-${esc(n.kind)}"><div class="dh">
+              : `<div class="code"><div class="empty">${n.kind === 'actor' ? 'A person, not code. Pick one of their journeys on the left.' : 'Data or third-party element: there is no code to write at this level.'}</div></div>`
+          el.innerHTML = `<div class="detail k-${esc(n.kind)}"><div class="dh">
       <div class="meta"><span class="chip">${KIND[n.kind] || esc(n.kind)}</span>${n.status ? `<span class="chip plan">${esc(n.status)}</span>` : ''}${n.tech ? `<span class="chip">${esc(n.tech)}</span>` : ''}</div>
       <h2>${esc(n.title)}</h2><p class="lead">${esc(n.summary)}</p>
       ${n.description ? `<div class="desc">${md(n.description)}</div>` : ''}</div>
-    ${code}<div class="dr">${outs}${ins}${journeys}</div></div>`;
-};
+    ${code}<div class="dr">${outs}${ins}${journeys}</div></div>`
+        }
 
-const render = el => {
-  el.className = 'scene';
-  if (st.focus && isLeaf(st.focus)) renderLeaf(st.focus, el); else renderGraph(st.focus, el);
-};
+        const render = el => {
+          el.className = 'scene'
+          if (st.focus && isLeaf(st.focus)) renderLeaf(st.focus, el)
+          else renderGraph(st.focus, el)
+        }
 
-// ── camera ────────────────────────────────────────────────
-const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-const rectOf = (scene, id) => {
-  if (!scene || id == null) return null;
-  const b = scene.querySelector(`.box[data-id="${CSS.escape(id)}"]`);
-  if (!b) return null;
-  const s = stage.getBoundingClientRect(), r = b.getBoundingClientRect();
-  return { x: r.left - s.left, y: r.top - s.top, w: r.width, h: r.height };
-};
-const into = r => { const W = stage.clientWidth, H = stage.clientHeight; return `translate(${r.x}px,${r.y}px) scale(${r.w / W},${r.h / H})`; };
-const outOf = r => { const W = stage.clientWidth, H = stage.clientHeight, sx = W / r.w, sy = H / r.h; return `translate(${-r.x * sx}px,${-r.y * sy}px) scale(${sx},${sy})`; };
+        // ── camera ────────────────────────────────────────────────
+        const reduce = matchMedia('(prefers-reduced-motion: reduce)')
+        const rectOf = (scene, id) => {
+          if (!scene || id == null) return null
+          const b = scene.querySelector(`.box[data-id="${CSS.escape(id)}"]`)
+          if (!b) return null
+          const s = stage.getBoundingClientRect(),
+            r = b.getBoundingClientRect()
+          return { x: r.left - s.left, y: r.top - s.top, w: r.width, h: r.height }
+        }
+        const into = r => {
+          const W = stage.clientWidth,
+            H = stage.clientHeight
+          return `translate(${r.x}px,${r.y}px) scale(${r.w / W},${r.h / H})`
+        }
+        const outOf = r => {
+          const W = stage.clientWidth,
+            H = stage.clientHeight,
+            sx = W / r.w,
+            sy = H / r.h
+          return `translate(${-r.x * sx}px,${-r.y * sy}px) scale(${sx},${sy})`
+        }
 
-const show = (prevFocus) => {
-  if (current && prevFocus === st.focus) { render(current); paintChrome(); return; }
-  const next = document.createElement('div');
-  stage.appendChild(next);
-  render(next);
-  const old = current;
-  current = next;
-  paintChrome();
-  if (!old) return;
-  if (reduce.matches) { old.remove(); return; }
-  const opts = { duration: 460, easing: 'cubic-bezier(.2,.7,.2,1)' };
-  // zooming in: the new focus (or the box standing for it) is visible in the old scene
-  const target = st.focus && (rectOf(old, st.focus) || rectOf(old, repIn(st.focus, prevFocus)));
-  const back = prevFocus && rectOf(next, prevFocus) || prevFocus && rectOf(next, repIn(prevFocus, st.focus));
-  let a;
-  if (target && st.focus !== prevFocus) {
-    next.animate([{ transform: into(target), opacity: 0 }, { transform: 'none', opacity: 1 }], opts);
-    a = old.animate([{ transform: 'none', opacity: 1 }, { transform: outOf(target), opacity: 0 }], opts);
-  } else if (back && st.focus !== prevFocus) {
-    next.animate([{ transform: outOf(back), opacity: 0 }, { transform: 'none', opacity: 1 }], opts);
-    a = old.animate([{ transform: 'none', opacity: 1 }, { transform: into(back), opacity: 0 }], opts);
-  } else {
-    a = old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200 });
-    next.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260 });
-  }
-  a.onfinish = () => old.remove();
-};
+        const show = prevFocus => {
+          if (current && prevFocus === st.focus) {
+            render(current)
+            paintChrome()
+            return
+          }
+          const next = document.createElement('div')
+          stage.appendChild(next)
+          render(next)
+          const old = current
+          current = next
+          paintChrome()
+          if (!old) return
+          if (reduce.matches) {
+            old.remove()
+            return
+          }
+          const opts = { duration: 460, easing: 'cubic-bezier(.2,.7,.2,1)' }
+          // zooming in: the new focus (or the box standing for it) is visible in the old scene
+          const target = st.focus && (rectOf(old, st.focus) || rectOf(old, repIn(st.focus, prevFocus)))
+          const back = (prevFocus && rectOf(next, prevFocus)) || (prevFocus && rectOf(next, repIn(prevFocus, st.focus)))
+          let a
+          if (target && st.focus !== prevFocus) {
+            next.animate(
+              [
+                { transform: into(target), opacity: 0 },
+                { transform: 'none', opacity: 1 },
+              ],
+              opts,
+            )
+            a = old.animate(
+              [
+                { transform: 'none', opacity: 1 },
+                { transform: outOf(target), opacity: 0 },
+              ],
+              opts,
+            )
+          } else if (back && st.focus !== prevFocus) {
+            next.animate(
+              [
+                { transform: outOf(back), opacity: 0 },
+                { transform: 'none', opacity: 1 },
+              ],
+              opts,
+            )
+            a = old.animate(
+              [
+                { transform: 'none', opacity: 1 },
+                { transform: into(back), opacity: 0 },
+              ],
+              opts,
+            )
+          } else {
+            a = old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200 })
+            next.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260 })
+          }
+          a.onfinish = () => old.remove()
+        }
 
-const go = focus => {
-  const prev = st.focus;
-  st.focus = focus;
-  const h = hashFor();
-  if (decodeURIComponent(location.hash.slice(1)) !== h) history.replaceState(null, '', h ? '#' + h : location.pathname + location.search);
-  show(prev);
-};
-const goStep = i => {
-  st.step = Math.min(Math.max(i, 0), st.journey.steps.length - 1);
-  go(stepFocus());
-};
-const startJourney = (id, i) => { st.journey = JOURNEYS.find(j => j.id === id); goStep(i || 0); };
+        const go = focus => {
+          const prev = st.focus
+          st.focus = focus
+          const h = hashFor()
+          if (decodeURIComponent(location.hash.slice(1)) !== h)
+            history.replaceState(null, '', h ? '#' + h : location.pathname + location.search)
+          show(prev)
+        }
+        const goStep = i => {
+          st.step = Math.min(Math.max(i, 0), st.journey.steps.length - 1)
+          go(stepFocus())
+        }
+        const startJourney = (id, i) => {
+          st.journey = JOURNEYS.find(j => j.id === id)
+          goStep(i || 0)
+        }
 
-// ── chrome: breadcrumb, journey bar, panel ────────────────
-const crumbs = document.getElementById('crumbs'), panel = document.getElementById('panel'), jbar = document.getElementById('jbar');
-document.getElementById('title').textContent = D.title || 'Architecture';
-document.title = D.title || document.title;
-jbar.insertAdjacentHTML('beforeend', JOURNEYS.map(j => `<button data-journey="${esc(j.id)}" aria-pressed="false">${esc(j.title)}<small>${j.steps.length} steps</small></button>`).join(''));
+        // ── chrome: breadcrumb, journey bar, panel ────────────────
+        const crumbs = document.getElementById('crumbs'),
+          panel = document.getElementById('panel'),
+          jbar = document.getElementById('jbar')
+        document.getElementById('title').textContent = D.title || 'Architecture'
+        document.title = D.title || document.title
+        jbar.insertAdjacentHTML(
+          'beforeend',
+          JOURNEYS.map(
+            j =>
+              `<button data-journey="${esc(j.id)}" aria-pressed="false">${esc(j.title)}<small>${j.steps.length} steps</small></button>`,
+          ).join(''),
+        )
 
-const paintChrome = () => {
-  const path = st.focus ? chain(st.focus) : [];
-  crumbs.innerHTML = [`<button data-go=""${path.length ? '' : ' aria-current="page"'}>Overview</button>`]
-    .concat(path.map((id, i) => `<span>›</span><button data-go="${esc(id)}"${i === path.length - 1 ? ' aria-current="page"' : ''}>${esc(N.get(id).title)}</button>`)).join('');
-  for (const b of jbar.querySelectorAll('button')) b.setAttribute('aria-pressed', String(!!st.journey && b.dataset.journey === st.journey.id));
-  panel.hidden = !st.journey;
-  if (!st.journey) return;
-  const j = st.journey;
-  document.getElementById('jtitle').textContent = j.title;
-  document.getElementById('jpos').textContent = `Step ${st.step + 1} of ${j.steps.length}`;
-  document.getElementById('steps').innerHTML = j.steps.map((s, i) => `<li><button data-step="${i}"${i === st.step ? ' aria-current="step"' : ''}><span class="n">${i + 1}</span><span>${esc(s.label || '')}<span class="who">${esc(N.get(sender(s)).title)} → ${esc(N.get(receiver(s)).title)}</span></span></button></li>`).join('');
-  document.getElementById('prev').disabled = st.step === 0;
-  document.getElementById('next').disabled = st.step === j.steps.length - 1;
-  panel.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
-};
+        const paintChrome = () => {
+          const path = st.focus ? chain(st.focus) : []
+          crumbs.innerHTML = [`<button data-go=""${path.length ? '' : ' aria-current="page"'}>Overview</button>`]
+            .concat(
+              path.map(
+                (id, i) =>
+                  `<span>›</span><button data-go="${esc(id)}"${i === path.length - 1 ? ' aria-current="page"' : ''}>${esc(N.get(id).title)}</button>`,
+              ),
+            )
+            .join('')
+          for (const b of jbar.querySelectorAll('button'))
+            b.setAttribute('aria-pressed', String(!!st.journey && b.dataset.journey === st.journey.id))
+          panel.hidden = !st.journey
+          if (!st.journey) return
+          const j = st.journey
+          document.getElementById('jtitle').textContent = j.title
+          document.getElementById('jpos').textContent = `Step ${st.step + 1} of ${j.steps.length}`
+          document.getElementById('steps').innerHTML = j.steps
+            .map(
+              (s, i) =>
+                `<li><button data-step="${i}"${i === st.step ? ' aria-current="step"' : ''}><span class="n">${i + 1}</span><span>${esc(s.label || '')}<span class="who">${esc(N.get(sender(s)).title)} → ${esc(N.get(receiver(s)).title)}</span></span></button></li>`,
+            )
+            .join('')
+          document.getElementById('prev').disabled = st.step === 0
+          document.getElementById('next').disabled = st.step === j.steps.length - 1
+          panel.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' })
+        }
 
-// ── quick jump (/) ────────────────────────────────────────
-const findDlg = document.getElementById('find'), findIn = document.getElementById('findq'), hits = document.getElementById('hits');
-let hitIds = [], hitIdx = 0;
-const paintHits = () => {
-  const q = findIn.value.trim().toLowerCase();
-  const rank = n => {
-    const t = n.title.toLowerCase();
-    if (!q) return 3;
-    return t.startsWith(q) ? 0 : t.includes(q) ? 1 : n.id.toLowerCase().includes(q) ? 2 : (n.summary || '').toLowerCase().includes(q) ? 3 : -1;
-  };
-  const found = [...N.values()].map(n => [rank(n), n]).filter(([r]) => r >= 0)
-    .sort((a, b) => a[0] - b[0] || depth(a[1].id) - depth(b[1].id)).slice(0, 50).map(([, n]) => n);
-  hitIds = found.map(n => n.id);
-  hitIdx = Math.min(hitIdx, Math.max(hitIds.length - 1, 0));
-  hits.innerHTML = found.map((n, i) => `<li><button data-hit="${esc(n.id)}" role="option" aria-selected="${i === hitIdx}" class="k-${esc(n.kind)}"><span class="k">${KIND[n.kind] || esc(n.kind)}</span>${esc(n.title)}<small>${chain(n.id).map(x => esc(N.get(x).title)).join(' › ')} · ${esc(n.summary)}</small></button></li>`).join('')
-    || '<li class="empty">No match</li>';
-};
-const openFind = () => { findIn.value = ''; hitIdx = 0; paintHits(); findDlg.showModal(); findIn.focus(); };
-const pickHit = id => { findDlg.close(); if (id) go(id); };
-findIn.addEventListener('input', () => { hitIdx = 0; paintHits(); });
-findIn.addEventListener('keydown', ev => {
-  if ((ev.key === 'ArrowDown' || ev.key === 'ArrowUp') && hitIds.length) {
-    ev.preventDefault();
-    hitIdx = (hitIdx + (ev.key === 'ArrowDown' ? 1 : -1) + hitIds.length) % hitIds.length;
-    paintHits(); hits.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' });
-  }
-  if (ev.key === 'Enter') { ev.preventDefault(); pickHit(hitIds[hitIdx]); }
-});
+        // ── quick jump (/) ────────────────────────────────────────
+        const findDlg = document.getElementById('find'),
+          findIn = document.getElementById('findq'),
+          hits = document.getElementById('hits')
+        let hitIds = [],
+          hitIdx = 0
+        const paintHits = () => {
+          const q = findIn.value.trim().toLowerCase()
+          const rank = n => {
+            const t = n.title.toLowerCase()
+            if (!q) return 3
+            return t.startsWith(q)
+              ? 0
+              : t.includes(q)
+                ? 1
+                : n.id.toLowerCase().includes(q)
+                  ? 2
+                  : (n.summary || '').toLowerCase().includes(q)
+                    ? 3
+                    : -1
+          }
+          const found = [...N.values()]
+            .map(n => [rank(n), n])
+            .filter(([r]) => r >= 0)
+            .sort((a, b) => a[0] - b[0] || depth(a[1].id) - depth(b[1].id))
+            .slice(0, 50)
+            .map(([, n]) => n)
+          hitIds = found.map(n => n.id)
+          hitIdx = Math.min(hitIdx, Math.max(hitIds.length - 1, 0))
+          hits.innerHTML =
+            found
+              .map(
+                (n, i) =>
+                  `<li><button data-hit="${esc(n.id)}" role="option" aria-selected="${i === hitIdx}" class="k-${esc(n.kind)}"><span class="k">${KIND[n.kind] || esc(n.kind)}</span>${esc(n.title)}<small>${chain(
+                    n.id,
+                  )
+                    .map(x => esc(N.get(x).title))
+                    .join(' › ')} · ${esc(n.summary)}</small></button></li>`,
+              )
+              .join('') || '<li class="empty">No match</li>'
+        }
+        const openFind = () => {
+          findIn.value = ''
+          hitIdx = 0
+          paintHits()
+          findDlg.showModal()
+          findIn.focus()
+        }
+        const pickHit = id => {
+          findDlg.close()
+          if (id) go(id)
+        }
+        findIn.addEventListener('input', () => {
+          hitIdx = 0
+          paintHits()
+        })
+        findIn.addEventListener('keydown', ev => {
+          if ((ev.key === 'ArrowDown' || ev.key === 'ArrowUp') && hitIds.length) {
+            ev.preventDefault()
+            hitIdx = (hitIdx + (ev.key === 'ArrowDown' ? 1 : -1) + hitIds.length) % hitIds.length
+            paintHits()
+            hits.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' })
+          }
+          if (ev.key === 'Enter') {
+            ev.preventDefault()
+            pickHit(hitIds[hitIdx])
+          }
+        })
 
-// ── events ────────────────────────────────────────────────
-document.addEventListener('click', ev => {
-  if (ev.target === findDlg) return findDlg.close(); // backdrop
-  const t = ev.target.closest('button');
-  if (!t) return;
-  if (t.id === 'findbtn') return openFind();
-  if (t.dataset.hit) return pickHit(t.dataset.hit);
-  if (t.classList.contains('box')) return go(t.dataset.id);
-  if (t.dataset.go !== undefined) return go(t.dataset.go || null);
-  if (t.dataset.journey) return startJourney(t.dataset.journey, +(t.dataset.step || 0));
-  if (t.dataset.step !== undefined && st.journey) return goStep(+t.dataset.step);
-  if (t.dataset.tab) { st.tab = t.dataset.tab; render(current); return; }
-  if (t.id === 'copy') {
-    const txt = current.querySelector('pre')?.textContent || '';
-    const done = ok => { t.textContent = ok ? 'Copied' : 'Copy failed'; };
-    try { navigator.clipboard.writeText(txt).then(() => done(true), () => done(false)); } catch { done(false); }
-    setTimeout(() => { t.textContent = 'Copy'; }, 1600);
-    return;
-  }
-  if (t.id === 'jclose') { st.journey = null; return go(st.focus); }
-  if (t.id === 'prev') return goStep(st.step - 1);
-  if (t.id === 'next') return goStep(st.step + 1);
-});
-document.addEventListener('keydown', ev => {
-  if (ev.target.closest && ev.target.closest('input,textarea')) return;
-  if (findDlg.open) return;
-  if (ev.key === '/' && !ev.metaKey && !ev.ctrlKey) { ev.preventDefault(); openFind(); return; }
-  if (st.journey && (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft')) { ev.preventDefault(); goStep(st.step + (ev.key === 'ArrowRight' ? 1 : -1)); return; }
-  if ((ev.key === 'Escape' || ev.key === 'Backspace') && st.focus) { ev.preventDefault(); go(N.get(st.focus).parent); }
-});
-addEventListener('hashchange', () => { const prev = st.focus; readHash(); show(prev); });
-let rt = 0;
-const ro = new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => current && render(current), 80); });
-ro.observe(stage);
+        // ── events ────────────────────────────────────────────────
+        document.addEventListener('click', ev => {
+          if (ev.target === findDlg) return findDlg.close() // backdrop
+          const t = ev.target.closest('button')
+          if (!t) return
+          if (t.id === 'findbtn') return openFind()
+          if (t.dataset.hit) return pickHit(t.dataset.hit)
+          if (t.classList.contains('box')) return go(t.dataset.id)
+          if (t.dataset.go !== undefined) return go(t.dataset.go || null)
+          if (t.dataset.journey) return startJourney(t.dataset.journey, +(t.dataset.step || 0))
+          if (t.dataset.step !== undefined && st.journey) return goStep(+t.dataset.step)
+          if (t.dataset.tab) {
+            st.tab = t.dataset.tab
+            render(current)
+            return
+          }
+          if (t.id === 'copy') {
+            const txt = current.querySelector('pre')?.textContent || ''
+            const done = ok => {
+              t.textContent = ok ? 'Copied' : 'Copy failed'
+            }
+            try {
+              navigator.clipboard.writeText(txt).then(
+                () => done(true),
+                () => done(false),
+              )
+            } catch {
+              done(false)
+            }
+            setTimeout(() => {
+              t.textContent = 'Copy'
+            }, 1600)
+            return
+          }
+          if (t.id === 'jclose') {
+            st.journey = null
+            return go(st.focus)
+          }
+          if (t.id === 'prev') return goStep(st.step - 1)
+          if (t.id === 'next') return goStep(st.step + 1)
+        })
+        document.addEventListener('keydown', ev => {
+          if (ev.target.closest && ev.target.closest('input,textarea')) return
+          if (findDlg.open) return
+          if (ev.key === '/' && !ev.metaKey && !ev.ctrlKey) {
+            ev.preventDefault()
+            openFind()
+            return
+          }
+          if (st.journey && (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft')) {
+            ev.preventDefault()
+            goStep(st.step + (ev.key === 'ArrowRight' ? 1 : -1))
+            return
+          }
+          if ((ev.key === 'Escape' || ev.key === 'Backspace') && st.focus) {
+            ev.preventDefault()
+            go(N.get(st.focus).parent)
+          }
+        })
+        addEventListener('hashchange', () => {
+          const prev = st.focus
+          readHash()
+          show(prev)
+        })
+        let rt = 0
+        const ro = new ResizeObserver(() => {
+          clearTimeout(rt)
+          rt = setTimeout(() => current && render(current), 80)
+        })
+        ro.observe(stage)
 
-readHash();
-show(null);
-}
-</script>
-</body>
+        readHash()
+        show(null)
+      }
+    </script>
+  </body>
 </html>

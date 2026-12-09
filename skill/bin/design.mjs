@@ -7377,7 +7377,19 @@ import { fileURLToPath } from "node:url";
 var import_yaml = __toESM(require_dist(), 1);
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { join, relative, basename, dirname, resolve } from "node:path";
-var NODE_KEYS = ["id", "kind", "title", "summary", "description", "tech", "status", "order", "children", "relations", "code"];
+var NODE_KEYS = [
+  "id",
+  "kind",
+  "title",
+  "summary",
+  "description",
+  "tech",
+  "status",
+  "order",
+  "children",
+  "relations",
+  "code"
+];
 var REL_KEYS = ["to", "kind", "label"];
 var STEP_KEYS = ["from", "to", "label", "back"];
 var JOURNEY_KEYS = ["id", "title", "actor", "steps"];
@@ -7418,7 +7430,8 @@ function makeCtx(root) {
     }
   };
   const unknownKeys = (obj, allowed, file, what) => {
-    for (const k of Object.keys(obj)) if (!allowed.includes(k)) errors.push(`${file}: ${what}unknown key "${k}" (allowed: ${allowed.join(", ")})`);
+    for (const k of Object.keys(obj))
+      if (!allowed.includes(k)) errors.push(`${file}: ${what}unknown key "${k}" (allowed: ${allowed.join(", ")})`);
   };
   const node = (raw, id, parent, file, where) => {
     const fullId = parent ? `${parent}.${id}` : id;
@@ -7431,7 +7444,8 @@ function makeCtx(root) {
     if (loc.nodes.has(fullId)) errors.push(`${file}: ${fullId} is already defined in ${loc.nodes.get(fullId)}`);
     else loc.nodes.set(fullId, file);
     const out = { id };
-    for (const k of ["kind", "title", "summary", "description", "tech", "status"]) if (raw[k] !== void 0) out[k] = raw[k];
+    for (const k of ["kind", "title", "summary", "description", "tech", "status"])
+      if (raw[k] !== void 0) out[k] = raw[k];
     if (raw.code !== void 0) out.code = raw.code;
     for (const [i, r] of (Array.isArray(raw.relations) ? raw.relations : []).entries()) {
       const w = `${tag}relations[${i}]`;
@@ -7443,7 +7457,8 @@ function makeCtx(root) {
       relations.push({ from: fullId, to: r.to, kind: r.kind, ...r.label !== void 0 && { label: r.label } });
       loc.relations.push({ file, where: w });
     }
-    if (raw.relations !== void 0 && !Array.isArray(raw.relations)) errors.push(`${file}: ${tag}relations must be a list`);
+    if (raw.relations !== void 0 && !Array.isArray(raw.relations))
+      errors.push(`${file}: ${tag}relations must be a list`);
     const kids = [];
     for (const [i, c] of (Array.isArray(raw.children) ? raw.children : []).entries()) {
       if (!isObj(c) || typeof c.id !== "string") {
@@ -7453,7 +7468,8 @@ function makeCtx(root) {
       const k = node(c, c.id, fullId, file, `${tag}children[${i}] (${c.id})`);
       if (k) kids.push(k);
     }
-    if (raw.children !== void 0 && !Array.isArray(raw.children)) errors.push(`${file}: ${tag}children must be a list`);
+    if (raw.children !== void 0 && !Array.isArray(raw.children))
+      errors.push(`${file}: ${tag}children must be a list`);
     return { out, kids, order: raw.order };
   };
   return { errors, loc, relations, rel, readYaml, unknownKeys, node };
@@ -7469,7 +7485,8 @@ function applyOrder(kids, order, file, key, errors, what = "child") {
   const seen = /* @__PURE__ */ new Set();
   for (const id of order) {
     if (seen.has(id)) errors.push(`${tag} lists "${id}" twice`);
-    else if (!byId.has(id)) errors.push(`${tag} lists "${id}", which is not a ${what} (have: ${[...byId.keys()].join(", ") || "none"})`);
+    else if (!byId.has(id))
+      errors.push(`${tag} lists "${id}", which is not a ${what} (have: ${[...byId.keys()].join(", ") || "none"})`);
     seen.add(id);
   }
   return [...[...seen].filter((id) => byId.has(id)).map((id) => byId.get(id)), ...kids.filter((k) => !seen.has(k.id))];
@@ -7479,7 +7496,13 @@ function loadFile(path) {
   const file = ctx.rel(path);
   const doc = ctx.readYaml(path);
   if (!doc) return { errors: ctx.errors, design: null, loc: ctx.loc, root: path };
-  if (!isObj(doc)) return { errors: [...ctx.errors, `${file}: must be a mapping with title, summary, nodes, relations, journeys`], design: null, loc: ctx.loc, root: path };
+  if (!isObj(doc))
+    return {
+      errors: [...ctx.errors, `${file}: must be a mapping with title, summary, nodes, relations, journeys`],
+      design: null,
+      loc: ctx.loc,
+      root: path
+    };
   ctx.unknownKeys(doc, ["title", "summary", "nodes", "relations", "journeys"], file, "");
   ctx.loc.app = file;
   const list = (key) => {
@@ -7492,10 +7515,21 @@ function loadFile(path) {
       ctx.errors.push(`${file}: ${where}[${i}] needs an id`);
       return [];
     }
-    const n = ctx.node({ ...raw, children: void 0 }, raw.id, parent, file, `node ${parent ? parent + "." : ""}${raw.id}`);
+    const n = ctx.node(
+      { ...raw, children: void 0 },
+      raw.id,
+      parent,
+      file,
+      `node ${parent ? parent + "." : ""}${raw.id}`
+    );
     if (!n) return [];
     const kids = build(raw.children, parent ? `${parent}.${raw.id}` : raw.id, `${where}[${i}].children`);
-    return [{ ...n.out, ...kids.length && { children: applyOrder(kids, raw.order, file, `node ${raw.id} order`, ctx.errors) } }];
+    return [
+      {
+        ...n.out,
+        ...kids.length && { children: applyOrder(kids, raw.order, file, `node ${raw.id} order`, ctx.errors) }
+      }
+    ];
   });
   const nodes = build(list("nodes"), null, "nodes");
   for (const [i, r] of list("relations").entries()) {
@@ -7518,16 +7552,27 @@ function journey(raw, id, file, tag, ctx) {
     return { id, steps: [] };
   }
   ctx.unknownKeys(raw, JOURNEY_KEYS, file, tag);
-  if (raw.id !== void 0 && raw.id !== id) ctx.errors.push(`${file}: ${tag}id "${raw.id}" must match the file name "${id}"`);
+  if (raw.id !== void 0 && raw.id !== id)
+    ctx.errors.push(`${file}: ${tag}id "${raw.id}" must match the file name "${id}"`);
   const steps = Array.isArray(raw.steps) ? raw.steps : [];
   if (!Array.isArray(raw.steps)) ctx.errors.push(`${file}: ${tag}steps must be a list`);
-  steps.forEach((s, i) => isObj(s) ? ctx.unknownKeys(s, STEP_KEYS, file, `${tag}steps[${i}] `) : ctx.errors.push(`${file}: ${tag}steps[${i}] must be a mapping like { from, to, label }`));
+  steps.forEach(
+    (s, i) => isObj(s) ? ctx.unknownKeys(s, STEP_KEYS, file, `${tag}steps[${i}] `) : ctx.errors.push(`${file}: ${tag}steps[${i}] must be a mapping like { from, to, label }`)
+  );
   return { id, title: raw.title, ...raw.actor !== void 0 && { actor: raw.actor }, steps };
 }
 function loadDir(root) {
   const ctx = makeCtx(root);
   const appPath = join(root, "app.yaml");
-  if (!existsSync(appPath)) return { errors: [`${relative(process.cwd(), root) || "."}: no app.yaml (is this a design folder? run "init" to create one)`], design: null, loc: ctx.loc, root };
+  if (!existsSync(appPath))
+    return {
+      errors: [
+        `${relative(process.cwd(), root) || "."}: no app.yaml (is this a design folder? run "init" to create one)`
+      ],
+      design: null,
+      loc: ctx.loc,
+      root
+    };
   const app = ctx.readYaml(appPath) ?? {};
   ctx.unknownKeys(app, APP_KEYS, "app.yaml", "");
   ctx.loc.app = "app.yaml";
@@ -7551,7 +7596,8 @@ function loadDir(root) {
       const path = join(dir, f), file = ctx.rel(path);
       const raw = ctx.readYaml(path);
       if (!raw) continue;
-      if (raw.id !== void 0 && raw.id !== id) ctx.errors.push(`${file}: id "${raw.id}" must match the file name "${id}"`);
+      if (raw.id !== void 0 && raw.id !== id)
+        ctx.errors.push(`${file}: id "${raw.id}" must match the file name "${id}"`);
       const n = ctx.node(raw, id, parent, file, "");
       if (!n) continue;
       const fullId = parent ? `${parent}.${id}` : id;
@@ -7562,13 +7608,15 @@ function loadDir(root) {
         return m && m[1] === id && isFile(join(dir, e));
       });
       if (hasPseudo || snippets.length) {
-        if (raw.code !== void 0) ctx.errors.push(`${file}: has inline "code" and sidecar files; keep code in the sidecars only`);
+        if (raw.code !== void 0)
+          ctx.errors.push(`${file}: has inline "code" and sidecar files; keep code in the sidecars only`);
         const code = {};
         if (hasPseudo) {
           code.pseudo = readText(join(dir, pseudoF));
           used.add(pseudoF);
         }
-        if (snippets.length > 1) ctx.errors.push(`${file}: more than one snippet sidecar (${snippets.join(", ")}); keep one`);
+        if (snippets.length > 1)
+          ctx.errors.push(`${file}: more than one snippet sidecar (${snippets.join(", ")}); keep one`);
         if (snippets.length) {
           const s = snippets[0];
           code.snippet = { lang: s.match(SNIPPET_RE)[2], source: readText(join(dir, s)) };
@@ -7590,10 +7638,14 @@ function loadDir(root) {
       if (used.has(e)) continue;
       const p = join(dir, e);
       if (isDir(p)) {
-        ctx.errors.push(`${ctx.rel(p)}/: folder has no matching ${e}.yaml next to it (a folder holds the children of the node with the same name)`);
+        ctx.errors.push(
+          `${ctx.rel(p)}/: folder has no matching ${e}.yaml next to it (a folder holds the children of the node with the same name)`
+        );
       } else {
         const m = e.match(SNIPPET_RE) || e.match(/^(.+)\.pseudo$/);
-        ctx.errors.push(m && !ids.has(m[1]) ? `${ctx.rel(p)}: code sidecar with no ${m[1]}.yaml next to it` : `${ctx.rel(p)}: unexpected file (node folders hold only <id>.yaml, <id>.pseudo, <id>.snippet.<lang> and <id>/ folders)`);
+        ctx.errors.push(
+          m && !ids.has(m[1]) ? `${ctx.rel(p)}: code sidecar with no ${m[1]}.yaml next to it` : `${ctx.rel(p)}: unexpected file (node folders hold only <id>.yaml, <id>.pseudo, <id>.snippet.<lang> and <id>/ folders)`
+        );
       }
     }
     return kids;
@@ -7649,10 +7701,13 @@ function validate(design, loc) {
   if (!design.summary) warnings.push(at(loc?.app, "missing summary (one line about the app)"));
   if (!design.nodes?.length) errors.push(at(loc?.app, "the design has no nodes"));
   const walk = (list, parent) => {
-    if (list.length > MAX_CHILDREN) warnings.push(at(
-      parent ? nodeFile(parent) : loc?.app,
-      `${parent ?? "the overview"} has ${list.length} children; more than ${MAX_CHILDREN} gets cramped, group them under new nodes`
-    ));
+    if (list.length > MAX_CHILDREN)
+      warnings.push(
+        at(
+          parent ? nodeFile(parent) : loc?.app,
+          `${parent ?? "the overview"} has ${list.length} children; more than ${MAX_CHILDREN} gets cramped, group them under new nodes`
+        )
+      );
     for (const n of list) {
       const fullId = parent ? `${parent}.${n.id}` : n.id;
       const f = nodeFile(fullId);
@@ -7662,21 +7717,36 @@ function validate(design, loc) {
       }
       if (!parent && n.id === "journey") errors.push(at(f, 'top-level id "journey" is reserved for journey links'));
       nodes.set(fullId, { n, parent });
-      if (!KINDS.includes(n.kind)) errors.push(at(f, `${fullId}: unknown kind "${n.kind}" (expected ${KINDS.join("|")})`));
+      if (!KINDS.includes(n.kind))
+        errors.push(at(f, `${fullId}: unknown kind "${n.kind}" (expected ${KINDS.join("|")})`));
       if (!n.title) errors.push(at(f, `${fullId}: missing title`));
       if (!n.summary) errors.push(at(f, `${fullId}: missing summary`));
-      if (n.status !== void 0 && !["planned", "deprecated"].includes(n.status)) errors.push(at(f, `${fullId}: status must be planned|deprecated`));
+      if (n.status !== void 0 && !["planned", "deprecated"].includes(n.status))
+        errors.push(at(f, `${fullId}: status must be planned|deprecated`));
       const isLeaf = !n.children?.length;
-      if (isLeaf && NEEDS_CODE.includes(n.kind) && !n.code?.pseudo) errors.push(at(f, `${fullId}: a leaf ${n.kind} needs pseudocode (${fullId.split(".").pop()}.pseudo next to its yaml)`));
+      if (isLeaf && NEEDS_CODE.includes(n.kind) && !n.code?.pseudo)
+        errors.push(
+          at(f, `${fullId}: a leaf ${n.kind} needs pseudocode (${fullId.split(".").pop()}.pseudo next to its yaml)`)
+        );
       if (n.code !== void 0) {
-        if (typeof n.code !== "object" || n.code === null) errors.push(at(f, `${fullId}: code must be a mapping with pseudo and/or snippet`));
+        if (typeof n.code !== "object" || n.code === null)
+          errors.push(at(f, `${fullId}: code must be a mapping with pseudo and/or snippet`));
         else {
-          for (const k of Object.keys(n.code)) if (!["pseudo", "snippet"].includes(k)) errors.push(at(f, `${fullId}: code has unknown key "${k}"`));
-          if (n.code.pseudo !== void 0 && typeof n.code.pseudo !== "string") errors.push(at(f, `${fullId}: code.pseudo must be text`));
+          for (const k of Object.keys(n.code))
+            if (!["pseudo", "snippet"].includes(k)) errors.push(at(f, `${fullId}: code has unknown key "${k}"`));
+          if (n.code.pseudo !== void 0 && typeof n.code.pseudo !== "string")
+            errors.push(at(f, `${fullId}: code.pseudo must be text`));
           const sn = n.code.snippet;
           if (sn !== void 0) {
-            if (!isObj2(sn) || typeof sn.lang !== "string" || typeof sn.source !== "string" || !sn.source) errors.push(at(f, `${fullId}: code.snippet needs lang + source (both text)`));
-            else if (!/^[A-Za-z0-9+-]+$/.test(sn.lang)) errors.push(at(f, `${fullId}: code.snippet lang "${sn.lang}" may only use letters, digits, + and - (it becomes the file extension)`));
+            if (!isObj2(sn) || typeof sn.lang !== "string" || typeof sn.source !== "string" || !sn.source)
+              errors.push(at(f, `${fullId}: code.snippet needs lang + source (both text)`));
+            else if (!/^[A-Za-z0-9+-]+$/.test(sn.lang))
+              errors.push(
+                at(
+                  f,
+                  `${fullId}: code.snippet lang "${sn.lang}" may only use letters, digits, + and - (it becomes the file extension)`
+                )
+              );
           }
         }
       }
@@ -7691,9 +7761,11 @@ function validate(design, loc) {
     const where = `${l?.where ?? `relations[${i}]`} (${relKey(r.from, r.to)})`;
     const f = l?.file ?? loc?.app;
     if (!nodes.has(r.from)) errors.push(at(f, `${where}: unknown "from" ${r.from}`));
-    if (!nodes.has(r.to)) errors.push(at(f, `${where}: unknown "to" ${r.to} (use the full dotted id, e.g. wallet.gateway.rpcConnect)`));
+    if (!nodes.has(r.to))
+      errors.push(at(f, `${where}: unknown "to" ${r.to} (use the full dotted id, e.g. wallet.gateway.rpcConnect)`));
     if (r.from === r.to) errors.push(at(f, `${where}: a node cannot relate to itself`));
-    if (!REL_KINDS.includes(r.kind)) errors.push(at(f, `${where}: unknown kind "${r.kind}" (expected ${REL_KINDS.join("|")})`));
+    if (!REL_KINDS.includes(r.kind))
+      errors.push(at(f, `${where}: unknown kind "${r.kind}" (expected ${REL_KINDS.join("|")})`));
     if (relations.has(relKey(r.from, r.to) + r.kind)) warnings.push(at(f, `${where}: duplicate ${r.kind} relation`));
     relations.add(relKey(r.from, r.to));
     relations.add(relKey(r.from, r.to) + r.kind);
@@ -7701,13 +7773,20 @@ function validate(design, loc) {
   const journeyIds = /* @__PURE__ */ new Set();
   for (const j of design.journeys ?? []) {
     const f = loc?.journeys?.get(j.id) ?? loc?.app;
-    if (!j.id || !/^[a-zA-Z][a-zA-Z0-9]*$/.test(j.id)) errors.push(at(f, `journey id "${j.id}" must be camelCase letters/digits`));
+    if (!j.id || !/^[a-zA-Z][a-zA-Z0-9]*$/.test(j.id))
+      errors.push(at(f, `journey id "${j.id}" must be camelCase letters/digits`));
     if (journeyIds.has(j.id)) errors.push(at(f, `duplicate journey id: ${j.id}`));
     journeyIds.add(j.id);
     if (!j.title) errors.push(at(f, `journey ${j.id}: missing title`));
     if (j.actor && !nodes.has(j.actor)) errors.push(at(f, `journey ${j.id}: unknown actor ${j.actor}`));
     if (!j.steps?.length) errors.push(at(f, `journey ${j.id}: has no steps`));
-    if (j.steps?.length > MAX_STEPS) warnings.push(at(f, `journey ${j.id}: ${j.steps.length} steps; keep journeys to about 6\u2013${MAX_STEPS} and put detail at the endpoint level`));
+    if (j.steps?.length > MAX_STEPS)
+      warnings.push(
+        at(
+          f,
+          `journey ${j.id}: ${j.steps.length} steps; keep journeys to about 6\u2013${MAX_STEPS} and put detail at the endpoint level`
+        )
+      );
     for (const [i, s] of (j.steps ?? []).entries()) {
       if (!s || typeof s !== "object") continue;
       const where = `journey ${j.id} step ${i + 1} (${relKey(s.from, s.to)})`;
@@ -7715,26 +7794,40 @@ function validate(design, loc) {
         errors.push(at(f, `${where}: unknown ${[s.from, s.to].filter((x) => !nodes.has(x)).join(", ")}`));
         continue;
       }
-      if (!relations.has(relKey(s.from, s.to))) errors.push(at(f, `${where}: no matching relation declared (add { to: ${s.to}, kind: \u2026, label: \u2026 } to relations in ${nodeFile(s.from)})`));
-      if (s.back !== void 0 && typeof s.back !== "boolean") errors.push(at(f, `${where}: back must be true or false`));
+      if (!relations.has(relKey(s.from, s.to)))
+        errors.push(
+          at(
+            f,
+            `${where}: no matching relation declared (add { to: ${s.to}, kind: \u2026, label: \u2026 } to relations in ${nodeFile(s.from)})`
+          )
+        );
+      if (s.back !== void 0 && typeof s.back !== "boolean")
+        errors.push(at(f, `${where}: back must be true or false`));
     }
   }
   const touched = /* @__PURE__ */ new Set();
-  for (const r of design.relations ?? []) for (const id of [r.from, r.to]) {
-    let cur = id;
-    while (cur && nodes.has(cur)) {
-      touched.add(cur);
-      cur = nodes.get(cur).parent;
+  for (const r of design.relations ?? [])
+    for (const id of [r.from, r.to]) {
+      let cur = id;
+      while (cur && nodes.has(cur)) {
+        touched.add(cur);
+        cur = nodes.get(cur).parent;
+      }
     }
-  }
-  for (const id of nodes.keys()) if (!touched.has(id)) errors.push(at(nodeFile(id), `orphan: ${id} has no relations (nothing points to it or from it)`));
-  return { errors, warnings, stats: { nodes: nodes.size, relations: design.relations?.length ?? 0, journeys: journeyIds.size } };
+  for (const id of nodes.keys())
+    if (!touched.has(id))
+      errors.push(at(nodeFile(id), `orphan: ${id} has no relations (nothing points to it or from it)`));
+  return {
+    errors,
+    warnings,
+    stats: { nodes: nodes.size, relations: design.relations?.length ?? 0, journeys: journeyIds.size }
+  };
 }
 
 // src/build.mjs
 var here = dirname2(fileURLToPath(import.meta.url));
 var VIEWER = [join2(here, "viewer.html"), join2(here, "../skill/bin/viewer.html")].find((p) => existsSync2(p));
-var DESIGN_MARKER = "/*__DESIGN__*/null";
+var DESIGN_MARKER = "/*__DESIGN__*/ null";
 var LIVE_MARKER = "/*__LIVE__*/";
 var LIVE_SCRIPT = "new EventSource('/__events').addEventListener('reload', () => location.reload());";
 function check(input) {
@@ -7746,7 +7839,8 @@ function check(input) {
 function renderHtml(design, { live = false } = {}) {
   if (!VIEWER) throw new Error("viewer.html not found next to the CLI");
   const template = readFileSync2(VIEWER, "utf8");
-  for (const m of [DESIGN_MARKER, LIVE_MARKER]) if (!template.includes(m)) throw new Error(`viewer.html is missing ${m}`);
+  for (const m of [DESIGN_MARKER, LIVE_MARKER])
+    if (!template.includes(m)) throw new Error(`viewer.html is missing ${m}`);
   const json = JSON.stringify(design).replace(/<\//g, "<\\/");
   return template.replace(DESIGN_MARKER, () => json).replace(LIVE_MARKER, () => live ? LIVE_SCRIPT : "");
 }
@@ -7785,7 +7879,8 @@ function writeSharded(design, outDir) {
   const write = (rel, text) => {
     const p = join3(outDir, rel);
     const up = relative2(resolve2(outDir), resolve2(p));
-    if (!up || up === ".." || up.startsWith(".." + sep) || isAbsolute(up)) throw new Error(`refusing to write outside ${outDir}: ${rel}`);
+    if (!up || up === ".." || up.startsWith(".." + sep) || isAbsolute(up))
+      throw new Error(`refusing to write outside ${outDir}: ${rel}`);
     mkdirSync(join3(p, ".."), { recursive: true });
     writeFileSync(p, text);
     written.push(rel);
@@ -7843,7 +7938,9 @@ function serve(input, { port = 4173, host = "127.0.0.1", out, log = console.log 
           mkdirSync2(dirname3(out), { recursive: true });
           writeFileSync2(out, renderHtml(r.design));
         }
-        log(`\u2713 ${r.stats.nodes} nodes, ${r.stats.relations} relations, ${r.stats.journeys} journeys${r.warnings.length ? `, ${r.warnings.length} warning(s)` : ""}`);
+        log(
+          `\u2713 ${r.stats.nodes} nodes, ${r.stats.relations} relations, ${r.stats.journeys} journeys${r.warnings.length ? `, ${r.warnings.length} warning(s)` : ""}`
+        );
       }
     } catch (e) {
       page = errorHtml([`build failed: ${e?.message ?? e}`], [], { live: true });
@@ -7871,7 +7968,8 @@ function serve(input, { port = 4173, host = "127.0.0.1", out, log = console.log 
   let timer = null;
   const watcher = watch(root, { recursive: true }, (_e, name) => {
     const rel = name ? String(name) : "";
-    if (rel.split(sep2).some((p) => p.startsWith(".") && p.length > 1) || rel === "dist" || rel.startsWith("dist" + sep2)) return;
+    if (rel.split(sep2).some((p) => p.startsWith(".") && p.length > 1) || rel === "dist" || rel.startsWith("dist" + sep2))
+      return;
     clearTimeout(timer);
     timer = setTimeout(rebuild, 120);
   });
@@ -7932,7 +8030,8 @@ var shown = (p) => relative3(process.cwd(), p) || ".";
 var defaultOut = (input) => join4(input.endsWith(".yaml") ? dirname4(input) : input, "dist", "index.html");
 var report = (r, input) => {
   for (const w of r.warnings) console.error(`warning: ${w}`);
-  if (r.errors.length) fail(`\u2717 ${r.errors.length} problem(s) in ${shown(resolve3(input))}:
+  if (r.errors.length)
+    fail(`\u2717 ${r.errors.length} problem(s) in ${shown(resolve3(input))}:
   - ${r.errors.join("\n  - ")}`);
 };
 var loaded = (input) => {
@@ -7946,16 +8045,19 @@ var cmds = {
     if (existsSync3(join4(dir, "app.yaml"))) fail(`${dir}/app.yaml already exists`);
     if (existsSync3(dir) && readdirSync2(dir).length) fail(`${dir} is not empty`);
     const title = typeof flags.title === "string" ? flags.title : "My app";
-    const files = writeSharded({
-      title,
-      summary: typeof flags.summary === "string" ? flags.summary : "One line about what the app does",
-      nodes: [
-        { id: "user", kind: "actor", title: "User", summary: "The person using the app" },
-        { id: "app", kind: "system", title, summary: "The app we are designing", status: "planned" }
-      ],
-      relations: [{ from: "user", to: "app", kind: "interacts", label: "uses" }],
-      journeys: []
-    }, dir);
+    const files = writeSharded(
+      {
+        title,
+        summary: typeof flags.summary === "string" ? flags.summary : "One line about what the app does",
+        nodes: [
+          { id: "user", kind: "actor", title: "User", summary: "The person using the app" },
+          { id: "app", kind: "system", title, summary: "The app we are designing", status: "planned" }
+        ],
+        relations: [{ from: "user", to: "app", kind: "interacts", label: "uses" }],
+        journeys: []
+      },
+      dir
+    );
     mkdirSync3(join4(dir, "journeys"), { recursive: true });
     const r = check(dir);
     report(r, dir);
@@ -7963,14 +8065,18 @@ var cmds = {
   },
   check() {
     const input = findDir(pos[0]), r = loaded(input);
-    console.log(`\u2713 ${r.stats.nodes} nodes, ${r.stats.relations} relations, ${r.stats.journeys} journeys${r.warnings.length ? `, ${r.warnings.length} warning(s)` : ""}`);
+    console.log(
+      `\u2713 ${r.stats.nodes} nodes, ${r.stats.relations} relations, ${r.stats.journeys} journeys${r.warnings.length ? `, ${r.warnings.length} warning(s)` : ""}`
+    );
   },
   build() {
     const input = findDir(pos[0]), r = loaded(input);
     const out = resolve3(flags.out ?? defaultOut(input));
     mkdirSync3(dirname4(out), { recursive: true });
     writeFileSync3(out, renderHtml(r.design));
-    console.log(`\u2713 ${r.stats.nodes} nodes, ${r.stats.relations} relations, ${r.stats.journeys} journeys \u2192 ${shown(out)}`);
+    console.log(
+      `\u2713 ${r.stats.nodes} nodes, ${r.stats.relations} relations, ${r.stats.journeys} journeys \u2192 ${shown(out)}`
+    );
   },
   async serve() {
     const input = findDir(pos[0]);
@@ -7992,7 +8098,9 @@ var cmds = {
         const rel = under ? inScope ? lvl - under.split(".").length + 1 : -1 : lvl;
         if (inScope && rel < depth) {
           const kids = n.children?.length ? `  ${n.children.length} inside` : n.code ? "  code" : "";
-          lines.push(`${"  ".repeat(Math.max(rel, 0))}${id}  [${n.kind}${n.status ? ", " + n.status : ""}] ${n.title}${kids}  \u2014 ${l.loc.nodes.get(id)}`);
+          lines.push(
+            `${"  ".repeat(Math.max(rel, 0))}${id}  [${n.kind}${n.status ? ", " + n.status : ""}] ${n.title}${kids}  \u2014 ${l.loc.nodes.get(id)}`
+          );
         }
         if (inScope || onPath) walk(n.children ?? [], id, lvl + 1);
       }
@@ -8004,7 +8112,8 @@ var cmds = {
     if (!under) {
       console.log(`
 journeys:`);
-      for (const j of d.journeys) console.log(`  ${j.id}  ${j.title} (${j.steps.length} steps)  \u2014 ${l.loc.journeys.get(j.id)}`);
+      for (const j of d.journeys)
+        console.log(`  ${j.id}  ${j.title} (${j.steps.length} steps)  \u2014 ${l.loc.journeys.get(j.id)}`);
       if (!d.journeys.length) console.log("  (none)");
     }
     if (l.errors.length) console.error(`
@@ -8029,7 +8138,11 @@ journeys:`);
     if (!all.has(id) && j) {
       console.log(`journey ${j.id}: ${j.title}  \u2014 ${l.loc.journeys.get(j.id)}${j.actor ? `
 actor: ${j.actor}` : ""}`);
-      j.steps.forEach((s, i) => console.log(`  ${i + 1}. ${s.back ? `${s.to} \u21E0 ${s.from}` : `${s.from} \u2192 ${s.to}`}  ${s.label ?? ""}${s.back ? "  (back)" : ""}`));
+      j.steps.forEach(
+        (s, i) => console.log(
+          `  ${i + 1}. ${s.back ? `${s.to} \u21E0 ${s.from}` : `${s.from} \u2192 ${s.to}`}  ${s.label ?? ""}${s.back ? "  (back)" : ""}`
+        )
+      );
       return;
     }
     if (!all.has(id)) {
@@ -8046,20 +8159,25 @@ actor: ${j.actor}` : ""}`);
 code: ${side.join(", ")}` : n.code ? "\ncode: inline" : ""}`);
     console.log(`summary: ${n.summary ?? ""}${n.tech ? `
 tech: ${n.tech}` : ""}`);
-    console.log(`parent: ${parent ?? "(overview)"}${n.children?.length ? `
-children: ${n.children.map((c) => c.id).join(", ")}` : ""}`);
+    console.log(
+      `parent: ${parent ?? "(overview)"}${n.children?.length ? `
+children: ${n.children.map((c) => c.id).join(", ")}` : ""}`
+    );
     const inside = (x) => x === id || x.startsWith(id + ".");
     const out = d.relations.filter((r) => inside(r.from) && !inside(r.to));
     const inn = d.relations.filter((r) => inside(r.to) && !inside(r.from));
     const fmt = (r, other) => `  ${r.kind} ${other}${r.label ? `  "${r.label}"` : ""}`;
-    if (out.length) console.log(`out:
+    if (out.length)
+      console.log(`out:
 ${out.map((r) => fmt(r, (r.from !== id ? r.from + " \u2192 " : "\u2192 ") + r.to)).join("\n")}`);
-    if (inn.length) console.log(`in:
+    if (inn.length)
+      console.log(`in:
 ${inn.map((r) => fmt(r, "\u2190 " + r.from + (r.to !== id ? ` (into ${r.to})` : ""))).join("\n")}`);
     const js = [];
-    for (const jj of d.journeys) jj.steps.forEach((s, i) => {
-      if (inside(s.from) || inside(s.to)) js.push(`  ${jj.id} step ${i + 1}: ${s.label ?? ""}`);
-    });
+    for (const jj of d.journeys)
+      jj.steps.forEach((s, i) => {
+        if (inside(s.from) || inside(s.to)) js.push(`  ${jj.id} step ${i + 1}: ${s.label ?? ""}`);
+      });
     if (js.length) console.log(`journeys:
 ${js.join("\n")}`);
   },

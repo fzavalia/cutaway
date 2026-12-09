@@ -8,7 +8,19 @@ import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs'
 import { join, relative, basename, dirname, resolve } from 'node:path'
 import { parse } from 'yaml'
 
-export const NODE_KEYS = ['id', 'kind', 'title', 'summary', 'description', 'tech', 'status', 'order', 'children', 'relations', 'code']
+export const NODE_KEYS = [
+  'id',
+  'kind',
+  'title',
+  'summary',
+  'description',
+  'tech',
+  'status',
+  'order',
+  'children',
+  'relations',
+  'code',
+]
 export const REL_KEYS = ['to', 'kind', 'label']
 export const STEP_KEYS = ['from', 'to', 'label', 'back']
 export const JOURNEY_KEYS = ['id', 'title', 'actor', 'steps']
@@ -17,8 +29,20 @@ const SNIPPET_RE = /^(.+)\.snippet\.([A-Za-z0-9+-]+)$/
 
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v)
 // stat without throwing: a file can vanish between readdir and stat (an editor's atomic save).
-const isDir = p => { try { return statSync(p).isDirectory() } catch { return false } }
-const isFile = p => { try { return statSync(p).isFile() } catch { return false } }
+const isDir = p => {
+  try {
+    return statSync(p).isDirectory()
+  } catch {
+    return false
+  }
+}
+const isFile = p => {
+  try {
+    return statSync(p).isFile()
+  } catch {
+    return false
+  }
+}
 
 export function load(input) {
   const root = resolve(input)
@@ -32,7 +56,7 @@ function makeCtx(root) {
   const loc = { nodes: new Map(), relations: [], journeys: new Map(), app: null }
   const relations = []
   const rel = p => relative(root, p) || basename(p)
-  const readYaml = (path) => {
+  const readYaml = path => {
     try {
       const doc = parse(readFileSync(path, 'utf8'), { uniqueKeys: true })
       return doc ?? {}
@@ -42,34 +66,47 @@ function makeCtx(root) {
     }
   }
   const unknownKeys = (obj, allowed, file, what) => {
-    for (const k of Object.keys(obj)) if (!allowed.includes(k)) errors.push(`${file}: ${what}unknown key "${k}" (allowed: ${allowed.join(', ')})`)
+    for (const k of Object.keys(obj))
+      if (!allowed.includes(k)) errors.push(`${file}: ${what}unknown key "${k}" (allowed: ${allowed.join(', ')})`)
   }
   // Normalize one node object (from a file or inline). Recurses into inline children.
   const node = (raw, id, parent, file, where) => {
     const fullId = parent ? `${parent}.${id}` : id
     const tag = where ? `${where} ` : ''
-    if (!isObj(raw)) { errors.push(`${file}: ${tag}must be a mapping`); return null }
+    if (!isObj(raw)) {
+      errors.push(`${file}: ${tag}must be a mapping`)
+      return null
+    }
     unknownKeys(raw, NODE_KEYS, file, tag)
     if (loc.nodes.has(fullId)) errors.push(`${file}: ${fullId} is already defined in ${loc.nodes.get(fullId)}`)
     else loc.nodes.set(fullId, file)
     const out = { id }
-    for (const k of ['kind', 'title', 'summary', 'description', 'tech', 'status']) if (raw[k] !== undefined) out[k] = raw[k]
+    for (const k of ['kind', 'title', 'summary', 'description', 'tech', 'status'])
+      if (raw[k] !== undefined) out[k] = raw[k]
     if (raw.code !== undefined) out.code = raw.code
     for (const [i, r] of (Array.isArray(raw.relations) ? raw.relations : []).entries()) {
       const w = `${tag}relations[${i}]`
-      if (!isObj(r)) { errors.push(`${file}: ${w} must be a mapping like { to, kind, label }`); continue }
+      if (!isObj(r)) {
+        errors.push(`${file}: ${w} must be a mapping like { to, kind, label }`)
+        continue
+      }
       unknownKeys(r, REL_KEYS, file, `${w} `)
       relations.push({ from: fullId, to: r.to, kind: r.kind, ...(r.label !== undefined && { label: r.label }) })
       loc.relations.push({ file, where: w })
     }
-    if (raw.relations !== undefined && !Array.isArray(raw.relations)) errors.push(`${file}: ${tag}relations must be a list`)
+    if (raw.relations !== undefined && !Array.isArray(raw.relations))
+      errors.push(`${file}: ${tag}relations must be a list`)
     const kids = []
     for (const [i, c] of (Array.isArray(raw.children) ? raw.children : []).entries()) {
-      if (!isObj(c) || typeof c.id !== 'string') { errors.push(`${file}: ${tag}children[${i}] needs an id`); continue }
+      if (!isObj(c) || typeof c.id !== 'string') {
+        errors.push(`${file}: ${tag}children[${i}] needs an id`)
+        continue
+      }
       const k = node(c, c.id, fullId, file, `${tag}children[${i}] (${c.id})`)
       if (k) kids.push(k)
     }
-    if (raw.children !== undefined && !Array.isArray(raw.children)) errors.push(`${file}: ${tag}children must be a list`)
+    if (raw.children !== undefined && !Array.isArray(raw.children))
+      errors.push(`${file}: ${tag}children must be a list`)
     return { out, kids, order: raw.order }
   }
   return { errors, loc, relations, rel, readYaml, unknownKeys, node }
@@ -79,12 +116,16 @@ function makeCtx(root) {
 function applyOrder(kids, order, file, key, errors, what = 'child') {
   if (order === undefined) return kids
   const tag = `${file}: ${key}`
-  if (!Array.isArray(order)) { errors.push(`${tag} must be a list of ${what} ids`); return kids }
+  if (!Array.isArray(order)) {
+    errors.push(`${tag} must be a list of ${what} ids`)
+    return kids
+  }
   const byId = new Map(kids.map(k => [k.id, k]))
   const seen = new Set()
   for (const id of order) {
     if (seen.has(id)) errors.push(`${tag} lists "${id}" twice`)
-    else if (!byId.has(id)) errors.push(`${tag} lists "${id}", which is not a ${what} (have: ${[...byId.keys()].join(', ') || 'none'})`)
+    else if (!byId.has(id))
+      errors.push(`${tag} lists "${id}", which is not a ${what} (have: ${[...byId.keys()].join(', ') || 'none'})`)
     seen.add(id)
   }
   return [...[...seen].filter(id => byId.has(id)).map(id => byId.get(id)), ...kids.filter(k => !seen.has(k.id))]
@@ -96,7 +137,13 @@ function loadFile(path) {
   const file = ctx.rel(path)
   const doc = ctx.readYaml(path)
   if (!doc) return { errors: ctx.errors, design: null, loc: ctx.loc, root: path }
-  if (!isObj(doc)) return { errors: [...ctx.errors, `${file}: must be a mapping with title, summary, nodes, relations, journeys`], design: null, loc: ctx.loc, root: path }
+  if (!isObj(doc))
+    return {
+      errors: [...ctx.errors, `${file}: must be a mapping with title, summary, nodes, relations, journeys`],
+      design: null,
+      loc: ctx.loc,
+      root: path,
+    }
   ctx.unknownKeys(doc, ['title', 'summary', 'nodes', 'relations', 'journeys'], file, '')
   ctx.loc.app = file
   // Top-level lists: a wrong type is an error, then treated as empty.
@@ -105,16 +152,34 @@ function loadFile(path) {
     ctx.errors.push(`${file}: ${key} must be a list`)
     return []
   }
-  const build = (list, parent, where) => (Array.isArray(list) ? list : []).flatMap((raw, i) => {
-    if (!isObj(raw) || typeof raw.id !== 'string') { ctx.errors.push(`${file}: ${where}[${i}] needs an id`); return [] }
-    const n = ctx.node({ ...raw, children: undefined }, raw.id, parent, file, `node ${parent ? parent + '.' : ''}${raw.id}`)
-    if (!n) return []
-    const kids = build(raw.children, parent ? `${parent}.${raw.id}` : raw.id, `${where}[${i}].children`)
-    return [{ ...n.out, ...(kids.length && { children: applyOrder(kids, raw.order, file, `node ${raw.id} order`, ctx.errors) }) }]
-  })
+  const build = (list, parent, where) =>
+    (Array.isArray(list) ? list : []).flatMap((raw, i) => {
+      if (!isObj(raw) || typeof raw.id !== 'string') {
+        ctx.errors.push(`${file}: ${where}[${i}] needs an id`)
+        return []
+      }
+      const n = ctx.node(
+        { ...raw, children: undefined },
+        raw.id,
+        parent,
+        file,
+        `node ${parent ? parent + '.' : ''}${raw.id}`,
+      )
+      if (!n) return []
+      const kids = build(raw.children, parent ? `${parent}.${raw.id}` : raw.id, `${where}[${i}].children`)
+      return [
+        {
+          ...n.out,
+          ...(kids.length && { children: applyOrder(kids, raw.order, file, `node ${raw.id} order`, ctx.errors) }),
+        },
+      ]
+    })
   const nodes = build(list('nodes'), null, 'nodes')
   for (const [i, r] of list('relations').entries()) {
-    if (!isObj(r)) { ctx.errors.push(`${file}: relations[${i}] must be a mapping`); continue }
+    if (!isObj(r)) {
+      ctx.errors.push(`${file}: relations[${i}] must be a mapping`)
+      continue
+    }
     ctx.unknownKeys(r, ['from', ...REL_KEYS], file, `relations[${i}] `)
     ctx.relations.push({ from: r.from, to: r.to, kind: r.kind, ...(r.label !== undefined && { label: r.label }) })
     ctx.loc.relations.push({ file, where: `relations[${i}]` })
@@ -126,14 +191,20 @@ function loadFile(path) {
 }
 
 function journey(raw, id, file, tag, ctx) {
-  if (!isObj(raw)) { ctx.errors.push(`${file}: ${tag}must be a mapping`); return { id, steps: [] } }
+  if (!isObj(raw)) {
+    ctx.errors.push(`${file}: ${tag}must be a mapping`)
+    return { id, steps: [] }
+  }
   ctx.unknownKeys(raw, JOURNEY_KEYS, file, tag)
-  if (raw.id !== undefined && raw.id !== id) ctx.errors.push(`${file}: ${tag}id "${raw.id}" must match the file name "${id}"`)
+  if (raw.id !== undefined && raw.id !== id)
+    ctx.errors.push(`${file}: ${tag}id "${raw.id}" must match the file name "${id}"`)
   const steps = Array.isArray(raw.steps) ? raw.steps : []
   if (!Array.isArray(raw.steps)) ctx.errors.push(`${file}: ${tag}steps must be a list`)
-  steps.forEach((s, i) => isObj(s)
-    ? ctx.unknownKeys(s, STEP_KEYS, file, `${tag}steps[${i}] `)
-    : ctx.errors.push(`${file}: ${tag}steps[${i}] must be a mapping like { from, to, label }`))
+  steps.forEach((s, i) =>
+    isObj(s)
+      ? ctx.unknownKeys(s, STEP_KEYS, file, `${tag}steps[${i}] `)
+      : ctx.errors.push(`${file}: ${tag}steps[${i}] must be a mapping like { from, to, label }`),
+  )
   return { id, title: raw.title, ...(raw.actor !== undefined && { actor: raw.actor }), steps }
 }
 
@@ -141,14 +212,32 @@ function journey(raw, id, file, tag, ctx) {
 function loadDir(root) {
   const ctx = makeCtx(root)
   const appPath = join(root, 'app.yaml')
-  if (!existsSync(appPath)) return { errors: [`${relative(process.cwd(), root) || '.'}: no app.yaml (is this a design folder? run "init" to create one)`], design: null, loc: ctx.loc, root }
+  if (!existsSync(appPath))
+    return {
+      errors: [
+        `${relative(process.cwd(), root) || '.'}: no app.yaml (is this a design folder? run "init" to create one)`,
+      ],
+      design: null,
+      loc: ctx.loc,
+      root,
+    }
   const app = ctx.readYaml(appPath) ?? {}
   ctx.unknownKeys(app, APP_KEYS, 'app.yaml', '')
   ctx.loc.app = 'app.yaml'
 
-  const listDir = d => existsSync(d) ? readdirSync(d).filter(f => !f.startsWith('.')).sort() : []
+  const listDir = d =>
+    existsSync(d)
+      ? readdirSync(d)
+          .filter(f => !f.startsWith('.'))
+          .sort()
+      : []
   const readText = path => {
-    try { return readFileSync(path, 'utf8') } catch (e) { ctx.errors.push(`${ctx.rel(path)}: cannot read (${e.code ?? e.message})`); return '' }
+    try {
+      return readFileSync(path, 'utf8')
+    } catch (e) {
+      ctx.errors.push(`${ctx.rel(path)}: cannot read (${e.code ?? e.message})`)
+      return ''
+    }
   }
 
   // Read every node file in folder `dir`, whose nodes have parent `parent`.
@@ -160,10 +249,12 @@ function loadDir(root) {
     const kids = []
     for (const f of yamls) {
       const id = f.slice(0, -5)
-      const path = join(dir, f), file = ctx.rel(path)
+      const path = join(dir, f),
+        file = ctx.rel(path)
       const raw = ctx.readYaml(path)
       if (!raw) continue
-      if (raw.id !== undefined && raw.id !== id) ctx.errors.push(`${file}: id "${raw.id}" must match the file name "${id}"`)
+      if (raw.id !== undefined && raw.id !== id)
+        ctx.errors.push(`${file}: id "${raw.id}" must match the file name "${id}"`)
       const n = ctx.node(raw, id, parent, file, '')
       if (!n) continue
       const fullId = parent ? `${parent}.${id}` : id
@@ -171,12 +262,20 @@ function loadDir(root) {
       // is reported below as a folder with no matching yaml.
       const pseudoF = `${id}.pseudo`
       const hasPseudo = entries.includes(pseudoF) && isFile(join(dir, pseudoF))
-      const snippets = entries.filter(e => { const m = e.match(SNIPPET_RE); return m && m[1] === id && isFile(join(dir, e)) })
+      const snippets = entries.filter(e => {
+        const m = e.match(SNIPPET_RE)
+        return m && m[1] === id && isFile(join(dir, e))
+      })
       if (hasPseudo || snippets.length) {
-        if (raw.code !== undefined) ctx.errors.push(`${file}: has inline "code" and sidecar files; keep code in the sidecars only`)
+        if (raw.code !== undefined)
+          ctx.errors.push(`${file}: has inline "code" and sidecar files; keep code in the sidecars only`)
         const code = {}
-        if (hasPseudo) { code.pseudo = readText(join(dir, pseudoF)); used.add(pseudoF) }
-        if (snippets.length > 1) ctx.errors.push(`${file}: more than one snippet sidecar (${snippets.join(', ')}); keep one`)
+        if (hasPseudo) {
+          code.pseudo = readText(join(dir, pseudoF))
+          used.add(pseudoF)
+        }
+        if (snippets.length > 1)
+          ctx.errors.push(`${file}: more than one snippet sidecar (${snippets.join(', ')}); keep one`)
         if (snippets.length) {
           const s = snippets[0]
           code.snippet = { lang: s.match(SNIPPET_RE)[2], source: readText(join(dir, s)) }
@@ -187,7 +286,10 @@ function loadDir(root) {
       // folder children
       const sub = join(dir, id)
       let fileKids = []
-      if (isDir(sub)) { fileKids = readFolder(sub, fullId); used.add(id) }
+      if (isDir(sub)) {
+        fileKids = readFolder(sub, fullId)
+        used.add(id)
+      }
       const all = [...n.kids, ...fileKids]
       const ordered = applyOrder(all, n.order, file, 'order', ctx.errors)
       kids.push({ ...n.out, ...(ordered.length && { children: ordered }) })
@@ -196,12 +298,16 @@ function loadDir(root) {
       if (used.has(e)) continue
       const p = join(dir, e)
       if (isDir(p)) {
-        ctx.errors.push(`${ctx.rel(p)}/: folder has no matching ${e}.yaml next to it (a folder holds the children of the node with the same name)`)
+        ctx.errors.push(
+          `${ctx.rel(p)}/: folder has no matching ${e}.yaml next to it (a folder holds the children of the node with the same name)`,
+        )
       } else {
         const m = e.match(SNIPPET_RE) || e.match(/^(.+)\.pseudo$/)
-        ctx.errors.push(m && !ids.has(m[1])
-          ? `${ctx.rel(p)}: code sidecar with no ${m[1]}.yaml next to it`
-          : `${ctx.rel(p)}: unexpected file (node folders hold only <id>.yaml, <id>.pseudo, <id>.snippet.<lang> and <id>/ folders)`)
+        ctx.errors.push(
+          m && !ids.has(m[1])
+            ? `${ctx.rel(p)}: code sidecar with no ${m[1]}.yaml next to it`
+            : `${ctx.rel(p)}: unexpected file (node folders hold only <id>.yaml, <id>.pseudo, <id>.snippet.<lang> and <id>/ folders)`,
+        )
       }
     }
     return kids
@@ -214,8 +320,12 @@ function loadDir(root) {
   const jDir = join(root, 'journeys')
   let journeys = []
   for (const f of listDir(jDir)) {
-    const path = join(jDir, f), file = ctx.rel(path)
-    if (!f.endsWith('.yaml') || isDir(path)) { ctx.errors.push(`${file}: unexpected file (journeys/ holds only <id>.yaml)`); continue }
+    const path = join(jDir, f),
+      file = ctx.rel(path)
+    if (!f.endsWith('.yaml') || isDir(path)) {
+      ctx.errors.push(`${file}: unexpected file (journeys/ holds only <id>.yaml)`)
+      continue
+    }
     const raw = ctx.readYaml(path)
     if (!raw) continue
     const id = f.slice(0, -5)

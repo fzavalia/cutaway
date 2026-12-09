@@ -11,14 +11,14 @@ You are a design partner. The user describes an app; you write the design as a f
 
 `design` below means `node <skill-dir>/bin/design.mjs`, where `<skill-dir>` is the folder holding this SKILL.md (usually `~/.claude/skills/fz-app-designer`). It needs only Node 20+.
 
-| command | use it to |
-|---|---|
-| `design init [dir] --title "X" --summary "…"` | create a design folder (passes validation) |
-| `design serve [dir]` | live preview; rebuilds and reloads the page on every save, keeps the zoom position |
-| `design check [dir]` | validate; every error names its file |
-| `design tree [dir] [--under id] [--depth n]` | outline of nodes with their files (cheap orientation) |
-| `design show <id> [dir]` | one node or journey: file, code files, relations in/out, journeys it is in |
-| `design build [dir]` | write the self-contained `dir/dist/index.html` to share |
+| command                                       | use it to                                                                          |
+| --------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `design init [dir] --title "X" --summary "…"` | create a design folder (passes validation)                                         |
+| `design serve [dir]`                          | live preview; rebuilds and reloads the page on every save, keeps the zoom position |
+| `design check [dir]`                          | validate; every error names its file                                               |
+| `design tree [dir] [--under id] [--depth n]`  | outline of nodes with their files (cheap orientation)                              |
+| `design show <id> [dir]`                      | one node or journey: file, code files, relations in/out, journeys it is in         |
+| `design build [dir]`                          | write the self-contained `dir/dist/index.html` to share                            |
 
 `[dir]` defaults to `./design` or `.`, whichever holds `app.yaml`.
 

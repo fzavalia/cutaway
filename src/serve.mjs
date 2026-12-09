@@ -17,8 +17,13 @@ export function serve(input, { port = 4173, host = '127.0.0.1', out, log = conso
         log(`✗ ${r.errors.length} problem(s); the page lists them`)
       } else {
         page = renderHtml(r.design, { live: true })
-        if (out) { mkdirSync(dirname(out), { recursive: true }); writeFileSync(out, renderHtml(r.design)) }
-        log(`✓ ${r.stats.nodes} nodes, ${r.stats.relations} relations, ${r.stats.journeys} journeys${r.warnings.length ? `, ${r.warnings.length} warning(s)` : ''}`)
+        if (out) {
+          mkdirSync(dirname(out), { recursive: true })
+          writeFileSync(out, renderHtml(r.design))
+        }
+        log(
+          `✓ ${r.stats.nodes} nodes, ${r.stats.relations} relations, ${r.stats.journeys} journeys${r.warnings.length ? `, ${r.warnings.length} warning(s)` : ''}`,
+        )
       }
     } catch (e) {
       page = errorHtml([`build failed: ${e?.message ?? e}`], [], { live: true })
@@ -49,7 +54,8 @@ export function serve(input, { port = 4173, host = '127.0.0.1', out, log = conso
   let timer = null
   const watcher = watch(root, { recursive: true }, (_e, name) => {
     const rel = name ? String(name) : '' // relative to the watched folder
-    if (rel.split(sep).some(p => p.startsWith('.') && p.length > 1) || rel === 'dist' || rel.startsWith('dist' + sep)) return
+    if (rel.split(sep).some(p => p.startsWith('.') && p.length > 1) || rel === 'dist' || rel.startsWith('dist' + sep))
+      return
     clearTimeout(timer)
     timer = setTimeout(rebuild, 120)
   })
@@ -64,6 +70,11 @@ export function serve(input, { port = 4173, host = '127.0.0.1', out, log = conso
     server.on('listening', () => resolveReady(`http://${host}:${server.address().port}/`))
     listen(port)
   })
-  const close = () => { watcher.close(); clearTimeout(timer); for (const c of clients) c.end(); server.close() }
+  const close = () => {
+    watcher.close()
+    clearTimeout(timer)
+    for (const c of clients) c.end()
+    server.close()
+  }
   return { ready, close, rebuild }
 }
