@@ -1395,34 +1395,57 @@
           route:
             '<circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>',
         }
+
         const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`
+
         for (const el of document.querySelectorAll('[data-ic]')) {
-          if (el.tagName === 'I') el.outerHTML = ic(el.dataset.ic)
-          else el.insertAdjacentHTML('afterbegin', ic(el.dataset.ic))
+          if (el.tagName === 'I') {
+            el.outerHTML = ic(el.dataset.ic)
+          } else {
+            el.insertAdjacentHTML('afterbegin', ic(el.dataset.ic))
+          }
         }
 
         // ── model ─────────────────────────────────────────────────
         const N = new Map()
+
         const walk = (list, parent) => {
           for (const n of list || []) {
             const id = parent ? parent + '.' + n.id : n.id
-            const o = Object.assign({}, n, { id, parent: parent || null, kids: [] })
+            const o = Object.assign({}, n, {
+              id,
+              parent: parent || null,
+              kids: [],
+            })
+
             delete o.children
             N.set(id, o)
-            if (parent) N.get(parent).kids.push(id)
+
+            if (parent) {
+              N.get(parent).kids.push(id)
+            }
+
             walk(n.children, id)
           }
         }
+
         walk(D.nodes, null)
+
         const TOPS = D.nodes.map(n => n.id)
         const RELS = D.relations || []
         const JOURNEYS = D.journeys || []
         const depth = id => id.split('.').length
+
         const chain = id => {
           const c = []
-          for (let x = id; x; x = N.get(x).parent) c.unshift(x)
+
+          for (let x = id; x; x = N.get(x).parent) {
+            c.unshift(x)
+          }
+
           return c
         }
+
         const within = (a, b) => b === a || b.startsWith(a + '.') // a is ancestor-or-self of b
         const kidsOf = f => (f ? N.get(f).kids : TOPS)
         const isLeaf = id => !N.get(id).kids.length
@@ -1432,30 +1455,43 @@
             /[&<>"']/g,
             c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
           )
+
         const inline = s =>
           esc(s)
             .replace(/`([^`]+)`/g, '<code>$1</code>')
             .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+
         const md = s => {
           const out = []
           let list = null
+
           for (const line of String(s || '')
             .trim()
             .split('\n')) {
             const li = line.match(/^\s*[-*]\s+(.*)/)
+
             if (li) {
               ;(list = list || []).push('<li>' + inline(li[1]) + '</li>')
               continue
             }
+
             if (list) {
               out.push('<ul>' + list.join('') + '</ul>')
               list = null
             }
-            if (line.trim()) out.push('<p>' + inline(line) + '</p>')
+
+            if (line.trim()) {
+              out.push('<p>' + inline(line) + '</p>')
+            }
           }
-          if (list) out.push('<ul>' + list.join('') + '</ul>')
+
+          if (list) {
+            out.push('<ul>' + list.join('') + '</ul>')
+          }
+
           return out.join('').replace(/<\/p><p>/g, ' ')
         }
+
         const KIND = {
           actor: 'Actor',
           system: 'System',
@@ -1470,7 +1506,9 @@
           template: 'Daml template',
           external: 'External',
         }
+
         const kindName = n => KIND[n.kind] || esc(n.kind)
+
         const OUT = {
           calls: 'Calls',
           reads: 'Reads',
@@ -1480,6 +1518,7 @@
           uses: 'Uses',
           interacts: 'Uses',
         }
+
         const IN = {
           calls: 'Called by',
           reads: 'Read by',
@@ -1493,10 +1532,21 @@
         // box that represents node id when the camera is on focus F (null = overview)
         const repIn = (id, F) => {
           const c = chain(id)
-          if (!F) return c[0]
-          if (within(F, id) && id !== F) return c[depth(F)]
+
+          if (!F) {
+            return c[0]
+          }
+
+          if (within(F, id) && id !== F) {
+            return c[depth(F)]
+          }
+
           let k = Math.min(depth(F), c.length) - 1
-          while (k < c.length - 1 && within(c[k], F)) k++
+
+          while (k < c.length - 1 && within(c[k], F)) {
+            k++
+          }
+
           return within(c[k], F) ? null : c[k]
         }
 
@@ -1505,14 +1555,17 @@
         // FIT_MIN; z is the zoom the current level is drawn at
         const st = { focus: null, journey: null, step: 0, tab: 'pseudo', side: 'explore', zoom: 1, fit: true, z: 1 }
         const FIT_MIN = 0.75
+
         const hashFor = () =>
           st.journey && st.focus === stepFocus()
             ? `journey-${st.journey.id}-${st.step + 1}`
             : (st.focus || '').replace(/\./g, '-')
+
         const readHash = () => {
           const h = decodeURIComponent(location.hash.slice(1))
           const jm = h.match(/^journey-([A-Za-z0-9]+)-(\d+)$/)
           const j = jm && JOURNEYS.find(x => x.id === jm[1])
+
           if (j) {
             st.journey = j
             st.side = 'journeys'
@@ -1520,23 +1573,45 @@
             st.focus = stepFocus()
             return
           }
+
           st.journey = null
+
           const id = h.replace(/-/g, '.')
           st.focus = N.has(id) ? id : null
         }
+
         // zoom and sidebar tab survive a reload (design serve reloads on every save); per browser tab, best effort
         const VIEW_KEY = 'fz-app-designer:view'
+
         const saveView = () => {
           try {
-            sessionStorage.setItem(VIEW_KEY, JSON.stringify({ zoom: st.zoom, fit: st.fit, side: st.side }))
+            sessionStorage.setItem(
+              VIEW_KEY,
+              JSON.stringify({
+                zoom: st.zoom,
+                fit: st.fit,
+                side: st.side,
+              }),
+            )
           } catch {}
         }
+
         try {
           const v = JSON.parse(sessionStorage.getItem(VIEW_KEY) || 'null')
-          if (v && v.zoom >= 0.4 && v.zoom <= 2) st.zoom = v.zoom
-          if (v && typeof v.fit === 'boolean') st.fit = v.fit
-          if (v && (v.side === 'explore' || v.side === 'journeys')) st.side = v.side
+
+          if (v && v.zoom >= 0.4 && v.zoom <= 2) {
+            st.zoom = v.zoom
+          }
+
+          if (v && typeof v.fit === 'boolean') {
+            st.fit = v.fit
+          }
+
+          if (v && (v.side === 'explore' || v.side === 'journeys')) {
+            st.side = v.side
+          }
         } catch {}
+
         const receiver = s => (s.back ? s.from : s.to)
         const sender = s => (s.back ? s.to : s.from)
         const stepFocus = () => N.get(receiver(st.journey.steps[st.step])).parent
@@ -1548,37 +1623,73 @@
         const sceneModel = F => {
           const inner = kidsOf(F)
           const edges = new Map()
+
           for (const r of RELS) {
             const ra = repIn(r.from, F),
               rb = repIn(r.to, F)
             const inA = !F || (within(F, r.from) && r.from !== F),
               inB = !F || (within(F, r.to) && r.to !== F)
-            if (!(inA || inB) || !ra || !rb || ra === rb) continue
+
+            if (!(inA || inB) || !ra || !rb || ra === rb) {
+              continue
+            }
+
             const key = ra + '>' + rb
-            if (!edges.has(key)) edges.set(key, { a: ra, b: rb, rels: [] })
+
+            if (!edges.has(key)) {
+              edges.set(key, {
+                a: ra,
+                b: rb,
+                rels: [],
+              })
+            }
+
             edges.get(key).rels.push(r)
           }
+
           const ctx = new Map() // context id → {in, out}
-          for (const e of edges.values())
+
+          for (const e of edges.values()) {
             for (const [x, dir] of [
               [e.a, 'out'],
               [e.b, 'in'],
             ]) {
-              if (inner.includes(x)) continue
-              if (!ctx.has(x)) ctx.set(x, { in: 0, out: 0 })
+              if (inner.includes(x)) {
+                continue
+              }
+
+              if (!ctx.has(x)) {
+                ctx.set(x, {
+                  in: 0,
+                  out: 0,
+                })
+              }
+
               ctx.get(x)[dir === 'out' ? 'in' : 'out']++ // ctx sends → incoming to frame
             }
+          }
+
           let left = [],
             right = [],
             center = inner
+
           if (!F) {
             left = inner.filter(id => N.get(id).kind === 'actor')
             right = inner.filter(id => N.get(id).kind === 'external')
             center = inner.filter(id => !left.includes(id) && !right.includes(id))
           } else {
-            for (const [id, c] of ctx) (N.get(id).kind === 'actor' || c.in > c.out ? left : right).push(id)
+            for (const [id, c] of ctx) {
+              ;(N.get(id).kind === 'actor' || c.in > c.out ? left : right).push(id)
+            }
           }
-          return { F, center, left, right, edges: [...edges.values()] }
+
+          return {
+            F,
+            center,
+            left,
+            right,
+            edges: [...edges.values()],
+          }
         }
 
         // ── arrangement: which card goes in which grid slot ───────
@@ -1586,14 +1697,17 @@
         // read top → bottom, pass behind no other card and cross as little as possible.
         const segCross = (a, b, c, d) => {
           const o = (p, q, r) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]))
+
           return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0
         }
+
         const segHitsRect = (a, b, r) => {
           // Liang–Barsky clip of segment a→b against rect r
           const dx = b[0] - a[0],
             dy = b[1] - a[1]
           let t0 = 0,
             t1 = 1
+
           for (const [p, q] of [
             [-dx, a[0] - r.x],
             [dx, r.x + r.w - a[0]],
@@ -1601,16 +1715,29 @@
             [dy, r.y + r.h - a[1]],
           ]) {
             if (!p) {
-              if (q < 0) return false
+              if (q < 0) {
+                return false
+              }
+
               continue
             }
+
             const t = q / p
-            if (p < 0) t0 = Math.max(t0, t)
-            else t1 = Math.min(t1, t)
-            if (t0 >= t1) return false
+
+            if (p < 0) {
+              t0 = Math.max(t0, t)
+            } else {
+              t1 = Math.min(t1, t)
+            }
+
+            if (t0 >= t1) {
+              return false
+            }
           }
+
           return true
         }
+
         // ids: cards to place; slots: [{x,y,w,h,c:[cx,cy]}], one per card; fixed: id → [x,y] of cards outside
         // the grid; sink(id): data (stores, tables, queues), which always takes the last slots, i.e. the bottom
         // row, where readers expect it. budget: rough count of operations to spend.
@@ -1619,76 +1746,138 @@
           const n = ids.length,
             ix = new Map(ids.map((id, i) => [id, i])),
             sinks = ids.map(sink)
+
           // one wire per pair; a two-way pair has no "down" direction
           const E = [],
             byPair = new Map()
+
           for (const e of edges) {
             const a = ix.has(e.a) ? ix.get(e.a) : fixed.get(e.a),
               b = ix.has(e.b) ? ix.get(e.b) : fixed.get(e.b)
-            if (a == null || b == null || (typeof a !== 'number' && typeof b !== 'number')) continue
+
+            if (a == null || b == null || (typeof a !== 'number' && typeof b !== 'number')) {
+              continue
+            }
+
             const key = [e.a, e.b].sort().join('>')
-            if (byPair.has(key)) byPair.get(key).flow = false
-            else {
+
+            if (byPair.has(key)) {
+              byPair.get(key).flow = false
+            } else {
               const x = { a, b, flow: typeof a === 'number' && typeof b === 'number' }
               byPair.set(key, x)
               E.push(x)
             }
           }
+
           const cost = at => {
             const pt = v => (typeof v === 'number' ? slots[at[v]].c : v)
             const segs = E.map(e => [pt(e.a), pt(e.b), e])
             let s = 0
+
             for (const [p, q, e] of segs) {
               s += Math.hypot(q[0] - p[0], q[1] - p[1]) / unit
-              if (e.flow && q[1] < p[1] - 1) s += 3
-              for (let k = 0; k < n; k++) if (k !== e.a && k !== e.b && segHitsRect(p, q, slots[at[k]])) s += 6
+
+              if (e.flow && q[1] < p[1] - 1) {
+                s += 3
+              }
+
+              for (let k = 0; k < n; k++) {
+                if (k !== e.a && k !== e.b && segHitsRect(p, q, slots[at[k]])) {
+                  s += 6
+                }
+              }
             }
-            for (let i = 0; i < segs.length; i++)
+
+            for (let i = 0; i < segs.length; i++) {
               for (let j = i + 1; j < segs.length; j++) {
                 const A = segs[i][2],
                   B = segs[j][2]
-                if (A.a === B.a || A.a === B.b || A.b === B.a || A.b === B.b) continue
-                if (segCross(segs[i][0], segs[i][1], segs[j][0], segs[j][1])) s += 3
+
+                if (A.a === B.a || A.a === B.b || A.b === B.a || A.b === B.b) {
+                  continue
+                }
+
+                if (segCross(segs[i][0], segs[i][1], segs[j][0], segs[j][1])) {
+                  s += 3
+                }
               }
+            }
+
             return s
           }
+
           // start from layers: callers above callees, so stores sink to the bottom (DFS drops cycle edges)
           const adj = ids.map(() => []),
             keep = ids.map(() => []),
             state = new Array(n).fill(0),
             topo = [],
             layer = new Array(n).fill(0)
-          for (const e of edges) if (ix.has(e.a) && ix.has(e.b)) adj[ix.get(e.a)].push(ix.get(e.b))
+
+          for (const e of edges) {
+            if (ix.has(e.a) && ix.has(e.b)) {
+              adj[ix.get(e.a)].push(ix.get(e.b))
+            }
+          }
+
           const dfs = u => {
             state[u] = 1
+
             for (const v of adj[u]) {
-              if (state[v] === 1) continue // back edge: closes a cycle
-              if (!state[v]) dfs(v)
+              // back edge: closes a cycle
+              if (state[v] === 1) {
+                continue
+              }
+
+              if (!state[v]) {
+                dfs(v)
+              }
+
               keep[u].push(v)
             }
+
             state[u] = 2
             topo.push(u)
           }
-          for (let i = 0; i < n; i++) if (!state[i]) dfs(i)
-          for (const u of topo.reverse()) for (const v of keep[u]) layer[v] = Math.max(layer[v], layer[u] + 1)
+
+          for (let i = 0; i < n; i++) {
+            if (!state[i]) {
+              dfs(i)
+            }
+          }
+
+          for (const u of topo.reverse()) {
+            for (const v of keep[u]) {
+              layer[v] = Math.max(layer[v], layer[u] + 1)
+            }
+          }
+
           const slotsOf = nodes => {
             const at = new Array(n)
             nodes.forEach((node, slot) => (at[node] = slot))
+
             return at
           }
+
           const seq = ids.map((_, i) => i)
+
           // a few deterministic shuffles as extra starting points, to escape a poor local optimum
           let seed = 7
           const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646
+
           const shuffled = () => {
             const a = [...seq]
+
             for (let i = a.length - 1; i > 0; i--) {
               const j = Math.floor(rnd() * (i + 1))
               ;[a[i], a[j]] = [a[j], a[i]]
             }
+
             return a
           }
+
           const dataLast = order => [...order.filter(i => !sinks[i]), ...order.filter(i => sinks[i])]
+
           const starts = [
             [...seq].sort((a, b) => layer[a] - layer[b] || a - b),
             seq,
@@ -1696,35 +1885,60 @@
             shuffled(),
             shuffled(),
           ].map(dataLast)
+
           // swap pairs while it helps, within a fixed budget so huge levels stay responsive
           const per = E.length * E.length + E.length * n + 1
           let evals = Math.floor(budget / per),
             best = null
+
           for (const start of starts) {
-            if (evals <= 0) break
+            if (evals <= 0) {
+              break
+            }
+
             const at = slotsOf(start)
             let c0 = cost(at),
               improved = true
+
             while (improved && evals > 0) {
               improved = false
-              for (let i = 0; i < n && evals > 0; i++)
+
+              for (let i = 0; i < n && evals > 0; i++) {
                 for (let j = i + 1; j < n && evals > 0; j++, evals--) {
-                  if (sinks[i] !== sinks[j]) continue // data stays in the bottom slots
+                  // data stays in the bottom slots
+                  if (sinks[i] !== sinks[j]) {
+                    continue
+                  }
+
                   ;[at[i], at[j]] = [at[j], at[i]]
                   const c = cost(at)
+
                   if (c < c0 - 1e-6) {
                     c0 = c
                     improved = true
-                  } else [at[i], at[j]] = [at[j], at[i]]
+                  } else {
+                    ;[at[i], at[j]] = [at[j], at[i]]
+                  }
                 }
+              }
             }
-            if (!best || c0 < best.c - 1e-6) best = { c: c0, at }
+
+            if (!best || c0 < best.c - 1e-6) {
+              best = { c: c0, at }
+            }
           }
+
           const out = new Array(n)
           best.at.forEach((slot, node) => (out[slot] = ids[node]))
-          return { ids: out, cost: best.c }
+
+          return {
+            ids: out,
+            cost: best.c,
+          }
         }
+
         const SINKS = new Set(['store', 'table', 'queue'])
+
         // focus|width bucket → { c: columns, ids in slot order }; keeps cards still across small resizes
         const ARRANGED = new Map()
 
@@ -1737,52 +1951,77 @@
           const framed = !!m.F
           const head = framed ? 46 : 0,
             pad = framed ? 24 : 0
+
           // side columns (rows when narrow)
           const placeSide = (ids, x, top, bottom, maxH) => {
-            if (!ids.length) return
+            if (!ids.length) {
+              return
+            }
+
             const h = Math.min(maxH, Math.max(78, (bottom - top - 16 * (ids.length - 1)) / ids.length))
             const total = ids.length * h + (ids.length - 1) * 16
             let y = top + Math.max(0, (bottom - top - total) / 2)
+
             for (const id of ids) {
-              pos.set(id, { x, y, w: sw, h, ctx: !!m.F })
+              pos.set(id, {
+                x,
+                y,
+                w: sw,
+                h,
+                ctx: !!m.F,
+              })
               y += h + 16
             }
           }
+
           const placeRow = (ids, y) => {
             const w = Math.min(200, (W - 2 * P - 12 * (ids.length - 1)) / Math.max(ids.length, 1))
             let x = P + Math.max(0, (W - 2 * P - ids.length * w - 12 * (ids.length - 1)) / 2)
+
             for (const id of ids) {
-              pos.set(id, { x, y, w, h: 84, ctx: !!m.F })
+              pos.set(id, {
+                x,
+                y,
+                w,
+                h: 84,
+                ctx: !!m.F,
+              })
               x += w + 12
             }
           }
+
           // the grid's frame starts after the left column; its width grows past the window when the grid
           // needs it, and the scene then scrolls sideways
           const lw = !narrow && m.left.length ? sw + gapX : 0,
             rw = !narrow && m.right.length ? sw + gapX : 0
           let fx = P + lw,
             fy = P
+
           if (narrow && m.left.length) {
             placeRow(m.left, fy)
             fy += 84 + 44
           }
+
           const n = m.center.length,
             gap = narrow ? 28 : 64,
             bottomPad = narrow ? 0 : 64, // room for the floating controls
             availW = W - 2 * P - lw - rw - 2 * pad,
             availH = narrow ? 1e9 : H - 2 * P - head - pad - bottomPad
+
           // card size for c columns; cards never shrink below MIN_W on a wide screen, they scroll instead.
           // A card is tall enough for its summary: a one-line title with three summary lines, or a
           // two-line title with two; a level taller than the window scrolls
           const MIN_W = 200,
             MIN_H = 132,
             CARD_H = 140
+
           const geom = c => {
             const rows = Math.ceil(n / c),
               cw = (availW - gap * (c - 1)) / c,
               ch = (availH - gap * (rows - 1)) / rows
             const bw = narrow ? Math.min(cw, 270) : Math.max(MIN_W, Math.min(cw, 270)),
               bh = Math.max(MIN_H, Math.min(ch, CARD_H))
+
             return {
               c,
               rows,
@@ -1793,6 +2032,7 @@
               fit: Math.min(cw / 240, Math.min(ch, 160) / CARD_H),
             }
           }
+
           const slotsAt = (g, gx, gy) =>
             m.center.map((_, i) => {
               const r = Math.floor(i / g.c),
@@ -1801,81 +2041,138 @@
                 off = ((g.c - inRow) * (g.bw + gap)) / 2
               const x = gx + off + c * (g.bw + gap),
                 y = gy + r * (g.bh + gap)
-              return { x, y, w: g.bw, h: g.bh, c: [x + g.bw / 2, y + g.bh / 2] }
+
+              return {
+                x,
+                y,
+                w: g.bw,
+                h: g.bh,
+                c: [x + g.bw / 2, y + g.bh / 2],
+              }
             })
+
           // the column count that best fits the window
           let fitG = geom(1)
+
           for (let c = 2; c <= n; c++) {
             const g = geom(c)
-            if (g.fit > fitG.fit + 0.01) fitG = g
+
+            if (g.fit > fitG.fit + 0.01) {
+              fitG = g
+            }
           }
+
           const pinned = m.F ? !!N.get(m.F).ordered : !!D.ordered
           let g = fitG,
             order = m.center
+
           if (!narrow && !pinned && n > 2) {
             // try a few column counts around the fitting one and keep the least cluttered; scrolling costs a
             // little, so a wider (or taller) grid wins only when it untangles the wires
             const key = (m.F || '') + '|' + Math.round(availW / 300) + (st.fit ? '|fit' : '')
+
             if (!ARRANGED.has(key)) {
               const cands = []
-              for (let c = Math.max(1, fitG.c - 1); c <= Math.min(n, fitG.c + 3); c++) cands.push(geom(c))
+
+              for (let c = Math.max(1, fitG.c - 1); c <= Math.min(n, fitG.c + 3); c++) {
+                cands.push(geom(c))
+              }
+
               const sink = id => SINKS.has(N.get(id).kind)
               let pick = null
+
               for (const cg of cands) {
                 // grid at the origin; side cards sit beside it, level with its middle
                 const fixed = new Map()
-                for (const id of m.left) fixed.set(id, [-pad - gapX - sw / 2, cg.gridH / 2])
-                for (const id of m.right) fixed.set(id, [cg.gridW + pad + gapX + sw / 2, cg.gridH / 2])
+
+                for (const id of m.left) {
+                  fixed.set(id, [-pad - gapX - sw / 2, cg.gridH / 2])
+                }
+
+                for (const id of m.right) {
+                  fixed.set(id, [cg.gridW + pad + gapX + sw / 2, cg.gridH / 2])
+                }
+
                 const r = arrange(m.center, slotsAt(cg, 0, 0), m.edges, fixed, cg.bw + gap, sink, 4e7 / cands.length)
+
                 // a grid wider than the window hides whole columns; one taller only scrolls down, unless the
                 // level is fitted to the window, where either one shrinks it
                 const scroll =
                   12 * (Math.max(0, cg.gridW - availW) / (cg.bw + gap)) +
                   (st.fit ? 12 : 1) * (Math.max(0, cg.gridH - availH) / (cg.bh + gap))
                 const total = r.cost + 3 * scroll
-                if (!pick || total < pick.total - 1e-6) pick = { total, c: cg.c, ids: r.ids }
+
+                if (!pick || total < pick.total - 1e-6) {
+                  pick = { total, c: cg.c, ids: r.ids }
+                }
               }
+
               ARRANGED.set(key, pick)
             }
+
             const a = ARRANGED.get(key)
             g = geom(a.c)
             order = a.ids
           }
+
           const fw = Math.max(availW, g.gridW) + 2 * pad,
             fh = narrow ? g.gridH + head + pad * 2 : Math.max(H - 2 * P - bottomPad, g.gridH + head + pad * 2)
           const gx = fx + pad + (fw - 2 * pad - g.gridW) / 2,
             gy = fy + head + Math.max(pad, (fh - head - g.gridH) / 2)
           const slots = slotsAt(g, gx, gy)
+
           order.forEach((id, i) => {
             const { x, y, w, h } = slots[i]
-            pos.set(id, { x, y, w, h })
+
+            pos.set(id, {
+              x,
+              y,
+              w,
+              h,
+            })
           })
+
           // side cards follow the grid cards they wire to (unless the overview's order is pinned)
           const bary = id => {
             let s = 0,
               k = 0
+
             for (const e of m.edges) {
               const p = pos.get(e.a === id ? e.b : e.b === id ? e.a : null)
-              if (!p) continue
+
+              if (!p) {
+                continue
+              }
+
               s += p.y + p.h / 2
               k++
             }
+
             return k ? s / k : 1e9
           }
+
           const follow = ids => (m.F || !pinned ? [...ids].sort((a, b) => bary(a) - bary(b)) : ids)
           const sceneW = narrow ? W : Math.max(W, fx + fw + rw + P)
           let sceneH = Math.max(H, fy + fh + P + bottomPad)
+
           if (narrow) {
             if (m.right.length) {
               placeRow(m.right, fy + fh + 44)
               sceneH = fy + fh + 44 + 84 + P
             }
+
             sceneH += 120 // room for the step bar
           } else {
             placeSide(follow(m.left), P, fy + head, fy + fh, Math.max(g.bh, 110))
             placeSide(follow(m.right), fx + fw + gapX, fy + head, fy + fh, Math.max(g.bh, 110))
           }
-          return { pos, frame: framed ? { x: fx, y: fy, w: fw, h: fh } : null, W: sceneW, H: sceneH }
+
+          return {
+            pos,
+            frame: framed ? { x: fx, y: fy, w: fw, h: fh } : null,
+            W: sceneW,
+            H: sceneH,
+          }
         }
 
         // ── drawing ───────────────────────────────────────────────
@@ -1885,8 +2182,10 @@
             dx = tx - cx,
             dy = ty - cy
           const t = Math.min(dx ? (r.w / 2 + 4) / Math.abs(dx) : Infinity, dy ? (r.h / 2 + 4) / Math.abs(dy) : Infinity)
+
           return [cx + dx * t, cy + dy * t]
         }
+
         const wire = (A, B, bend) => {
           const [ax, ay] = anchor(A, B.x + B.w / 2, B.y + B.h / 2),
             [bx, by] = anchor(B, A.x + A.w / 2, A.y + A.h / 2)
@@ -1897,10 +2196,12 @@
             ny = ((bx - ax) / len) * bend
           const cx = mx + nx * 2,
             cy = my + ny * 2
+
           const at = t => [
             (1 - t) ** 2 * ax + 2 * (1 - t) * t * cx + t ** 2 * bx,
             (1 - t) ** 2 * ay + 2 * (1 - t) * t * cy + t ** 2 * by,
           ]
+
           return {
             d: `M${ax},${ay} Q${cx},${cy} ${bx},${by}`,
             ax,
@@ -1911,46 +2212,83 @@
             side: Math.sign(nx),
           }
         }
+
         // place a label on the wire where it overlaps no box and no other label
         const placeLabel = (w, size, rects, taken, near = false) => {
           const [lw, lh] = size
+
           const hit = (x, y) =>
             [...rects, ...taken].some(
               r => x - lw / 2 < r.x + r.w && x + lw / 2 > r.x && y - lh / 2 < r.y + r.h && y + lh / 2 > r.y,
             )
+
           const take = (x, y) => {
-            taken.push({ x: x - lw / 2, y: y - lh / 2, w: lw, h: lh })
+            taken.push({
+              x: x - lw / 2,
+              y: y - lh / 2,
+              w: lw,
+              h: lh,
+            })
+
             return [x, y]
           }
+
           for (const t of [0.5, 0.4, 0.6, 0.3, 0.7, 0.22, 0.78]) {
             let [x, y] = w.at(t)
-            if (w.side) x += w.side * (lw / 2 + 6)
-            if (!hit(x, y)) return take(x, y)
+
+            if (w.side) {
+              x += w.side * (lw / 2 + 6)
+            }
+
+            if (!hit(x, y)) {
+              return take(x, y)
+            }
           }
-          if (!near) return null // no clear spot: the wire keeps its tooltip
+
+          // no clear spot: the wire keeps its tooltip
+          if (!near) {
+            return null
+          }
+
           // a hovered card's label may move off its wire into the nearest gap, but never onto a card
-          for (const d of [16, 30, 46, 64, 86, 110])
+          for (const d of [16, 30, 46, 64, 86, 110]) {
             for (const t of [0.5, 0.35, 0.65, 0.2, 0.8, 0.1, 0.9]) {
               const [x, y] = w.at(t)
+
               for (const [dx, dy] of [
                 [0, -d],
                 [0, d],
                 [lw / 2 + d, 0],
                 [-lw / 2 - d, 0],
-              ])
-                if (!hit(x + dx, y + dy)) return take(x + dx, y + dy)
+              ]) {
+                if (!hit(x + dx, y + dy)) {
+                  return take(x + dx, y + dy)
+                }
+              }
             }
+          }
+
           return null
         }
+
         const pill = txt => [Math.min(240, txt.length * 6.7 + 20), 26]
+
         const edgeLabel = e => {
-          if (e.rels.length === 1) return e.rels[0].label || e.rels[0].kind
+          if (e.rels.length === 1) {
+            return e.rels[0].label || e.rels[0].kind
+          }
+
           const kinds = {}
-          for (const r of e.rels) kinds[r.kind] = (kinds[r.kind] || 0) + 1
+
+          for (const r of e.rels) {
+            kinds[r.kind] = (kinds[r.kind] || 0) + 1
+          }
+
           return Object.entries(kinds)
             .map(([k, n]) => (n > 1 ? `${k} ×${n}` : k))
             .join(', ')
         }
+
         const labelHtml = (e, txt, xy, cls) =>
           `<span class="elabel${cls}" data-a="${esc(e.a)}" data-b="${esc(e.b)}" style="left:${xy[0]}px;top:${xy[1]}px" title="${esc(e.rels.map(r => `${r.kind}: ${r.label || ''}`).join('\n'))}">${esc(txt)}</span>`
         const short = (s, max) => (s.length > max ? s.slice(0, max - 1) + '…' : s)
@@ -1968,6 +2306,7 @@
             p.ctx && n.parent
               ? `<span class="s">in ${esc(N.get(n.parent).title)}</span>`
               : `<span class="s">${esc(n.summary)}</span>`
+
           return `<button class="box k-${esc(n.kind)}${p.ctx ? ' ctx' : ''}${n.status === 'planned' ? ' planned' : ''}" data-id="${esc(id)}" style="left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px" title="${esc(n.summary)}">
     <span class="k"><i class="dot"></i>${kindName(n)}${n.status === 'planned' ? ' · planned' : ''}</span><b${n.title.length > 24 ? ' class="long"' : ''}>${esc(n.title).replace(/\//g, '/<wbr>')}</b>${sub}${badge}</button>`
         }
@@ -1976,24 +2315,37 @@
           const W = stage.clientWidth,
             H = stage.clientHeight
           const m = sceneModel(F)
+
           // fit: lay the level out for a bigger window drawn smaller, and keep the first scale at which it
           // fits whole; a level too big even at FIT_MIN scrolls down. A phone only fits sideways (it stacks)
           let L, z
+
           if (!st.fit) {
             L = layout(m, W, H)
             z = st.zoom
           } else {
             // otherwise keep the layout that shows the most of the level at the largest size
             let best = -1
+
             for (const s of W < 640 ? [1] : [1, 0.9, 0.8, FIT_MIN]) {
               const l = layout(m, W / s, H / s),
                 r = Math.min(1, W / l.W, W < 640 ? 1 : H / l.H)
-              if (r > best + 1e-3) [L, best] = [l, r]
-              if (r >= s - 1e-3) break // fits whole at this scale
+
+              if (r > best + 1e-3) {
+                ;[L, best] = [l, r]
+              }
+
+              // fits whole at this scale
+              if (r >= s - 1e-3) {
+                break
+              }
             }
+
             z = Math.max(FIT_MIN, best)
           }
+
           st.z = z
+
           const step = st.journey && st.journey.steps[st.step]
           const hot = step && { a: repIn(sender(step), F), b: repIn(receiver(step), F) }
           const seen = new Set(m.edges.map(e => e.a + '>' + e.b))
@@ -2001,12 +2353,29 @@
             hotSvg = ''
           const labels = [],
             taken = []
-          const rects = [...L.pos.values()].map(p => ({ x: p.x - 4, y: p.y - 4, w: p.w + 8, h: p.h + 8 }))
-          if (L.frame) rects.push({ x: L.frame.x, y: L.frame.y, w: L.frame.w, h: 42 })
+
+          const rects = [...L.pos.values()].map(p => ({
+            x: p.x - 4,
+            y: p.y - 4,
+            w: p.w + 8,
+            h: p.h + 8,
+          }))
+
+          if (L.frame) {
+            rects.push({
+              x: L.frame.x,
+              y: L.frame.y,
+              w: L.frame.w,
+              h: 42,
+            })
+          }
+
           const wide = W >= 640
+
           // a busy scene keeps its labels for the hovered card's wires (see light())
           const quiet = wide && HOVER.matches && m.edges.length > QUIET_AT,
             wires = []
+
           // the journey's active wire goes first, so its label gets the best spot
           if (hot && hot.a && hot.b && hot.a !== hot.b && L.pos.get(hot.a) && L.pos.get(hot.b)) {
             const w = wire(L.pos.get(hot.a), L.pos.get(hot.b), 0)
@@ -2014,22 +2383,41 @@
             const txt = short(step.label || '', 60)
             const size = [Math.min(260, txt.length * 6.7 + 20), txt.length > 34 ? 44 : 26]
             const xy = placeLabel(w, size, rects, taken, true) || [w.lx, w.ly - 16]
-            if (wide && txt)
+
+            if (wide && txt) {
               labels.push(`<span class="elabel hot" style="left:${xy[0]}px;top:${xy[1]}px">${esc(txt)}</span>`)
+            }
           }
+
           for (const e of m.edges) {
             const A = L.pos.get(e.a),
               B = L.pos.get(e.b)
-            if (!A || !B || !wide) continue
+
+            if (!A || !B || !wide) {
+              continue
+            }
+
             const isHot = hot && ((e.a === hot.a && e.b === hot.b) || (e.a === hot.b && e.b === hot.a))
             const w = wire(A, B, seen.has(e.b + '>' + e.a) ? 14 : 0)
             const cls = e.rels.length === 1 ? STYLE[e.rels[0].kind] || '' : ''
             svg += `<g class="${hot ? 'dim' : ''}" data-a="${esc(e.a)}" data-b="${esc(e.b)}"><path class="${cls}" d="${w.d}" marker-end="url(#ah)"><title>${esc(e.rels.map(r => `${r.kind}: ${r.label || ''}`).join('\n'))}</title></path><circle cx="${w.ax}" cy="${w.ay}" r="3.5"/></g>`
             const txt = short(edgeLabel(e), 34)
-            if (!isHot) wires.push({ e, w, txt })
+
+            if (!isHot) {
+              wires.push({
+                e,
+                w,
+                txt,
+              })
+            }
+
             const xy = !isHot && !quiet && placeLabel(w, pill(txt), rects, taken)
-            if (xy) labels.push(labelHtml(e, txt, xy, hot ? ' dim' : ''))
+
+            if (xy) {
+              labels.push(labelHtml(e, txt, xy, hot ? ' dim' : ''))
+            }
           }
+
           const defs = `<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1,1L9,5L1,9" fill="none" stroke="#8b827e" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>
     <marker id="ahl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1,1L9,5L1,9" fill="none" stroke="#1d1b1b" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>
     <marker id="ahh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1,1L9,5L1,9" fill="none" stroke="#1d1b1b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>`
@@ -2038,59 +2426,104 @@
             ? `<div class="frame" style="left:${L.frame.x}px;top:${L.frame.y}px;width:${L.frame.w}px;height:${L.frame.h}px"><div class="fh k-${esc(fn.kind)}"><i class="dot"></i><b>${esc(fn.title)}</b><span class="chip">${kindName(fn)}</span>${fn.tech ? `<span class="tech">${esc(fn.tech)}</span>` : ''}</div></div>`
             : ''
           const boxes = [...L.pos].map(([id, p]) => boxHtml(id, p)).join('')
+
           el.innerHTML = `<div class="canvas" style="width:${L.W}px;height:${L.H}px;zoom:${z}">${frame}<svg class="wires" width="${L.W}" height="${L.H}">${defs}${svg}${hotSvg}</svg><div class="elabels">${labels.join('')}</div><div class="elabels pop"></div>${boxes}</div>`
           el._quiet = quiet && { wires, rects, taken }
+
           if (hot) {
             el.querySelector(`.box[data-id="${CSS.escape(hot.a || '')}"]`)?.classList.add('from')
             el.querySelector(`.box[data-id="${CSS.escape(hot.b || '')}"]`)?.classList.add('ring')
           }
+
           const tgt = hot && hot.b && el.querySelector(`.box[data-id="${CSS.escape(hot.b)}"]`)
+
           if (tgt) {
             const p = L.pos.get(hot.b)
             el.scrollTop = Math.max(0, (p.y + p.h / 2) * z - el.clientHeight / 2)
             el.scrollLeft = Math.max(0, (p.x + p.w / 2) * z - el.clientWidth / 2)
           }
+
           // show as many summary lines as fit under the title
           for (const b of el.querySelectorAll('.box')) {
             const sEl = b.querySelector('.s')
-            if (!sEl) continue
+
+            if (!sEl) {
+              continue
+            }
+
             const lines = Math.min(3, Math.floor((b.clientHeight - sEl.offsetTop - 12) / 18.2))
-            if (lines < 1) sEl.style.display = 'none'
-            else sEl.style.webkitLineClamp = String(lines)
+
+            if (lines < 1) {
+              sEl.style.display = 'none'
+            } else {
+              sEl.style.webkitLineClamp = String(lines)
+            }
           }
         }
 
         // ── hover: light up one card's wires, dim the rest ────────
         const HOVER = matchMedia('(hover: hover)'),
           QUIET_AT = 8 // more wires than this: labels show only for the hovered card
+
         const light = id => {
           const cv = current && current.querySelector('.canvas')
-          if (!cv || cv._lit === id) return
+
+          if (!cv || cv._lit === id) {
+            return
+          }
+
           cv._lit = id
           cv.classList.toggle('lit', !!id)
-          for (const x of cv.querySelectorAll('.on')) x.classList.remove('on')
+
+          for (const x of cv.querySelectorAll('.on')) {
+            x.classList.remove('on')
+          }
+
           const pop = cv.querySelector('.elabels.pop')
-          if (pop) pop.innerHTML = ''
-          if (!id) return
+
+          if (pop) {
+            pop.innerHTML = ''
+          }
+
+          if (!id) {
+            return
+          }
+
           const mine = x => x.dataset.a === id || x.dataset.b === id
           const near = new Set([id])
-          for (const g of cv.querySelectorAll('.wires g[data-a]'))
+
+          for (const g of cv.querySelectorAll('.wires g[data-a]')) {
             if (mine(g)) {
               g.classList.add('on')
               near.add(g.dataset.a)
               near.add(g.dataset.b)
             }
-          for (const l of cv.querySelectorAll('.elabel[data-a]')) if (mine(l)) l.classList.add('on')
-          for (const b of cv.querySelectorAll('.box')) if (near.has(b.dataset.id)) b.classList.add('on')
+          }
+
+          for (const l of cv.querySelectorAll('.elabel[data-a]')) {
+            if (mine(l)) {
+              l.classList.add('on')
+            }
+          }
+
+          for (const b of cv.querySelectorAll('.box')) {
+            if (near.has(b.dataset.id)) {
+              b.classList.add('on')
+            }
+          }
+
           const q = current._quiet
+
           if (q && pop) {
             // place only this card's labels, so each gets a spot near its own wire
             const taken = [...q.taken]
+
             pop.innerHTML = q.wires
               .filter(x => x.e.a === id || x.e.b === id)
               .map(x => {
                 // a short wire between neighbours has no clear spot on it: the label then sits just beside it
                 const xy = placeLabel(x.w, pill(x.txt), q.rects, taken, true)
+
                 return xy ? labelHtml(x.e, x.txt, xy, ' on') : ''
               })
               .join('')
@@ -2099,21 +2532,28 @@
 
         const renderLeaf = (id, el) => {
           const n = N.get(id)
+
           const group = (rels, side, names) => {
             const g = {}
-            for (const r of rels) (g[names[r.kind]] = g[names[r.kind]] || []).push(r)
+
+            for (const r of rels) {
+              ;(g[names[r.kind]] = g[names[r.kind]] || []).push(r)
+            }
+
             return Object.entries(g)
               .map(
                 ([h, rs]) =>
                   `<h3>${h}</h3><ul class="rels">${rs
                     .map(r => {
                       const o = N.get(r[side])
+
                       return `<li><button class="rel k-${esc(o.kind)}" data-go="${esc(o.id)}"><i class="dot"></i><b>${esc(o.title)}</b>${r.label ? `<small>${esc(r.label)}</small>` : ''}</button></li>`
                     })
                     .join('')}</ul>`,
               )
               .join('')
           }
+
           const outs = group(
               RELS.filter(r => r.from === id),
               'to',
@@ -2125,16 +2565,28 @@
               IN,
             )
           const inJ = []
-          for (const j of JOURNEYS)
+
+          for (const j of JOURNEYS) {
             j.steps.forEach((s, i) => {
-              if (s.from === id || s.to === id) inJ.push({ j, i })
+              if (s.from === id || s.to === id) {
+                inJ.push({
+                  j,
+                  i,
+                })
+              }
             })
+          }
+
           const journeys = inJ.length
             ? `<h3>In journeys</h3><ul class="rels">${inJ.map(({ j, i }) => `<li><button class="rel" data-journey="${esc(j.id)}" data-step="${i}">${ic('route')}<b>${esc(j.title)} · step ${i + 1}</b>${j.steps[i].label ? `<small>${esc(j.steps[i].label)}</small>` : ''}</button></li>`).join('')}</ul>`
             : ''
           const c = n.code || {}
           const has = { pseudo: !!c.pseudo, snippet: !!(c.snippet && c.snippet.source) }
-          if (!has[st.tab]) st.tab = has.pseudo ? 'pseudo' : 'snippet'
+
+          if (!has[st.tab]) {
+            st.tab = has.pseudo ? 'pseudo' : 'snippet'
+          }
+
           const body = st.tab === 'pseudo' ? c.pseudo : c.snippet && c.snippet.source
           const code =
             has.pseudo || has.snippet
@@ -2144,6 +2596,7 @@
         <span class="lang">${st.tab === 'snippet' ? esc(c.snippet.lang) : 'pseudo'}</span><button class="btn" id="copy">Copy</button></div>
         <pre><code>${esc(body || '')}</code></pre></div>`
               : `<div class="code"><div class="empty">${n.kind === 'actor' ? `A person, not code.${inJ.length ? ' Pick one of their journeys under In journeys.' : ''}` : 'Data or third-party element: there is no code to write at this level.'}</div></div>`
+
           el.innerHTML = `<div class="detail k-${esc(n.kind)}"><div class="dh">
       <div class="meta"><span class="chip"><i class="dot"></i>${kindName(n)}</span>${n.status ? `<span class="chip plan">${esc(n.status)}</span>` : ''}${n.tech ? `<span class="chip">${esc(n.tech)}</span>` : ''}</div>
       <h2>${esc(n.title)}</h2><p class="lead">${esc(n.summary)}</p>
@@ -2154,37 +2607,62 @@
         const render = el => {
           const leaf = st.focus && isLeaf(st.focus)
           el.className = 'scene' + (leaf ? ' leaf' : '') + (st.journey ? ' jbar' : '')
-          if (leaf) renderLeaf(st.focus, el)
-          else {
+
+          if (leaf) {
+            renderLeaf(st.focus, el)
+          } else {
             renderGraph(st.focus, el)
+
             // a level bigger than the window can be dragged around
             el.classList.toggle('pan', el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)
+
             // a level opens centred, so both side columns peek in (a journey scrolls to its step instead)
-            if (!el._seen && !st.journey) el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2
+            if (!el._seen && !st.journey) {
+              el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2
+            }
+
             el._seen = true
           }
         }
 
         // ── camera ────────────────────────────────────────────────
         const reduce = matchMedia('(prefers-reduced-motion: reduce)')
+
         const rectOf = (scene, id) => {
-          if (!scene || id == null) return null
+          if (!scene || id == null) {
+            return null
+          }
+
           const b = scene.querySelector(`.box[data-id="${CSS.escape(id)}"]`)
-          if (!b) return null
+
+          if (!b) {
+            return null
+          }
+
           const s = stage.getBoundingClientRect(),
             r = b.getBoundingClientRect()
-          return { x: r.left - s.left, y: r.top - s.top, w: r.width, h: r.height }
+
+          return {
+            x: r.left - s.left,
+            y: r.top - s.top,
+            w: r.width,
+            h: r.height,
+          }
         }
+
         const into = r => {
           const W = stage.clientWidth,
             H = stage.clientHeight
+
           return `translate(${r.x}px,${r.y}px) scale(${r.w / W},${r.h / H})`
         }
+
         const outOf = r => {
           const W = stage.clientWidth,
             H = stage.clientHeight,
             sx = W / r.w,
             sy = H / r.h
+
           return `translate(${-r.x * sx}px,${-r.y * sy}px) scale(${sx},${sy})`
         }
 
@@ -2194,22 +2672,31 @@
             paintChrome()
             return
           }
+
           const next = document.createElement('div')
           stage.appendChild(next)
           render(next)
+
           const old = current
           current = next
           paintChrome()
-          if (!old) return
+
+          if (!old) {
+            return
+          }
+
           if (reduce.matches) {
             old.remove()
             return
           }
+
           const opts = { duration: 460, easing: 'cubic-bezier(.2,.7,.2,1)' }
+
           // zooming in: the new focus (or the box standing for it) is visible in the old scene
           const target = st.focus && (rectOf(old, st.focus) || rectOf(old, repIn(st.focus, prevFocus)))
           const back = (prevFocus && rectOf(next, prevFocus)) || (prevFocus && rectOf(next, repIn(prevFocus, st.focus)))
           let a
+
           if (target && st.focus !== prevFocus) {
             next.animate(
               [
@@ -2244,46 +2731,72 @@
             a = old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200 })
             next.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260 })
           }
+
           a.onfinish = () => old.remove()
         }
 
         const go = focus => {
           const prev = st.focus
           st.focus = focus
+
           const h = hashFor()
-          if (decodeURIComponent(location.hash.slice(1)) !== h)
+
+          if (decodeURIComponent(location.hash.slice(1)) !== h) {
             history.replaceState(null, '', h ? '#' + h : location.pathname + location.search)
+          }
+
           show(prev)
         }
+
         const goStep = i => {
           st.step = Math.min(Math.max(i, 0), st.journey.steps.length - 1)
           go(stepFocus())
         }
+
         const startJourney = (id, i) => {
           st.journey = JOURNEYS.find(j => j.id === id)
           st.side = 'journeys'
           saveView()
           goStep(i || 0)
         }
+
         const endJourney = () => {
           st.journey = null
           go(st.focus)
         }
+
         // pinch keeps fine values (rounding each small step would stick below 60%); buttons and keys step by 10%
         const setZoom = z => {
-          if (st.focus && isLeaf(st.focus)) return // code pages have no zoom
+          // code pages have no zoom
+          if (st.focus && isLeaf(st.focus)) {
+            return
+          }
+
           st.fit = false
           st.zoom = Math.round(Math.min(2, Math.max(0.4, z)) * 1000) / 1000
-          if (current) render(current)
+
+          if (current) {
+            render(current)
+          }
+
           paintZoom()
           saveView()
         }
+
         const stepZoom = dir =>
           setZoom(dir > 0 ? (Math.floor(st.z * 10 + 1e-6) + 1) / 10 : (Math.ceil(st.z * 10 - 1e-6) - 1) / 10)
+
         const fitZoom = () => {
-          if (st.focus && isLeaf(st.focus)) return
+          if (st.focus && isLeaf(st.focus)) {
+            return
+          }
+
           st.fit = true
-          if (current) render(current)
+
+          if (current) {
+            render(current)
+          }
+
           paintZoom()
           saveView()
         }
@@ -2293,6 +2806,7 @@
         const crumbs = $('crumbs'),
           pexplore = $('pexplore'),
           pjourneys = $('pjourneys')
+
         $('title').textContent = D.title || 'Architecture'
         document.title = D.title || document.title
         $('stats').textContent =
@@ -2307,27 +2821,40 @@
         const treeHtml = () => {
           const open = new Set(st.focus ? chain(st.focus) : [])
           const rows = []
+
           const add = (ids, d) => {
             for (const id of ids) {
               const n = N.get(id)
+
               rows.push(
                 `<li><button class="ti k-${esc(n.kind)}${open.has(id) ? ' open' : ''}" data-go="${esc(id)}" style="--d:${d}"${id === st.focus ? ' aria-current="true"' : ''}><i class="dot"></i><span class="t">${esc(n.title)}</span>${n.kids.length ? `<small>${n.kids.length}</small>` : ''}</button></li>`,
               )
-              if (open.has(id)) add(n.kids, d + 1)
+
+              if (open.has(id)) {
+                add(n.kids, d + 1)
+              }
             }
           }
+
           add(TOPS, 0)
+
           return `<p class="slabel">${esc(D.title || 'Design')}</p><ul class="tree"><li><button class="ti${st.focus ? '' : ' open'}" data-go=""${st.focus ? '' : ' aria-current="true"'}>${ic('layers')}<span class="t">Overview</span></button></li>${rows.join('')}</ul>`
         }
 
         const journeysHtml = () => {
-          if (!JOURNEYS.length) return '<p class="muted">No journeys in this design yet.</p>'
+          if (!JOURNEYS.length) {
+            return '<p class="muted">No journeys in this design yet.</p>'
+          }
+
           const j = st.journey
-          if (!j)
+
+          if (!j) {
             return `<p class="slabel">Journeys</p><ul class="jlist">${JOURNEYS.map(
               x =>
                 `<li><button class="jcard" data-journey="${esc(x.id)}"><span class="ji">${ic('route')}</span><b>${esc(x.title)}</b><small>${x.steps.length} steps${x.actor && N.has(x.actor) ? ' · ' + esc(N.get(x.actor).title) : ''}</small>${ic('chev')}</button></li>`,
             ).join('')}</ul>`
+          }
+
           return `<div class="jhead"><button class="iconbtn" id="jclose" aria-label="Close journey">${ic('back')}</button><b>${esc(j.title)}</b><span class="chip">${st.step + 1}/${j.steps.length}</span></div>
             <ol class="steps">${j.steps
               .map(
@@ -2340,17 +2867,30 @@
         // the sidebar and breadcrumbs are redrawn on every change: remember which button had focus
         const focusSel = el => {
           const box = el && el.closest && el.closest('#side, #crumbs')
-          if (!box || el.tagName !== 'BUTTON') return null
-          if (el.id) return '#' + CSS.escape(el.id)
-          for (const a of ['data-go', 'data-journey', 'data-step'])
-            if (el.hasAttribute(a)) return `#${box.id} [${a}="${CSS.escape(el.getAttribute(a))}"]`
+
+          if (!box || el.tagName !== 'BUTTON') {
+            return null
+          }
+
+          if (el.id) {
+            return '#' + CSS.escape(el.id)
+          }
+
+          for (const a of ['data-go', 'data-journey', 'data-step']) {
+            if (el.hasAttribute(a)) {
+              return `#${box.id} [${a}="${CSS.escape(el.getAttribute(a))}"]`
+            }
+          }
+
           return null
         }
+
         const paintChrome = () => {
           const had = document.activeElement,
             sel = focusSel(had),
             inCrumbs = !!(sel && had.closest('#crumbs'))
           const path = st.focus ? chain(st.focus) : []
+
           crumbs.innerHTML = [`<button data-go=""${path.length ? '' : ' aria-current="page"'}>Overview</button>`]
             .concat(
               path.map(
@@ -2359,16 +2899,23 @@
               ),
             )
             .join('')
-          crumbs.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+          crumbs.querySelector('[aria-current]')?.scrollIntoView({
+            block: 'nearest',
+            inline: 'nearest',
+          })
+
           const fn = st.focus && N.get(st.focus)
           $('ptitle').innerHTML = fn
             ? `<span>${esc(fn.title)}</span><span class="chip k-${esc(fn.kind)}"><i class="dot"></i>${kindName(fn)}</span>`
             : `<span>${esc(D.title || 'Architecture')}</span><span class="chip">Overview</span>`
           $('psum').textContent = fn ? fn.summary || '' : D.summary || 'Click a card to zoom in.'
           $('back').disabled = !st.focus
+
           // sidebar
-          for (const b of document.querySelectorAll('[data-side]'))
+          for (const b of document.querySelectorAll('[data-side]')) {
             b.setAttribute('aria-selected', String(b.dataset.side === st.side))
+          }
+
           pexplore.hidden = st.side !== 'explore'
           pjourneys.hidden = st.side !== 'journeys'
           pexplore.innerHTML = treeHtml()
@@ -2376,10 +2923,12 @@
           ;(st.side === 'explore' ? pexplore : pjourneys)
             .querySelector('[aria-current]')
             ?.scrollIntoView({ block: 'nearest' })
+
           // floating controls
           const j = st.journey
           $('stepbar').hidden = !j
           $('hint').hidden = !!j || !!(st.focus && isLeaf(st.focus))
+
           if (j) {
             const s = j.steps[st.step]
             $('jpos').innerHTML =
@@ -2387,7 +2936,9 @@
             $('prev').disabled = st.step === 0
             $('next').disabled = st.step === j.steps.length - 1
           }
+
           paintZoom()
+
           if (sel && !had.isConnected) {
             const pane = st.side === 'explore' ? pexplore : pjourneys
             const to =
@@ -2395,6 +2946,7 @@
               (inCrumbs ? crumbs.querySelector('[aria-current]') : null) ||
               pane.querySelector('[aria-current]') ||
               pane.querySelector('button')
+
             to?.focus()
           }
         }
@@ -2405,11 +2957,17 @@
           hits = $('hits')
         let hitIds = [],
           hitIdx = 0
+
         const paintHits = () => {
           const q = findIn.value.trim().toLowerCase()
+
           const rank = n => {
             const t = n.title.toLowerCase()
-            if (!q) return 3
+
+            if (!q) {
+              return 3
+            }
+
             return t.startsWith(q)
               ? 0
               : t.includes(q)
@@ -2420,12 +2978,14 @@
                     ? 3
                     : -1
           }
+
           const found = [...N.values()]
             .map(n => [rank(n), n])
             .filter(([r]) => r >= 0)
             .sort((a, b) => a[0] - b[0] || depth(a[1].id) - depth(b[1].id))
             .slice(0, 50)
             .map(([, n]) => n)
+
           hitIds = found.map(n => n.id)
           hitIdx = Math.min(hitIdx, Math.max(hitIds.length - 1, 0))
           hits.innerHTML =
@@ -2440,6 +3000,7 @@
               )
               .join('') || '<li class="empty">No match</li>'
         }
+
         const openFind = () => {
           findIn.value = ''
           hitIdx = 0
@@ -2447,14 +3008,20 @@
           findDlg.showModal()
           findIn.focus()
         }
+
         const pickHit = id => {
           findDlg.close()
-          if (id) go(id)
+
+          if (id) {
+            go(id)
+          }
         }
+
         findIn.addEventListener('input', () => {
           hitIdx = 0
           paintHits()
         })
+
         findIn.addEventListener('keydown', ev => {
           if ((ev.key === 'ArrowDown' || ev.key === 'ArrowUp') && hitIds.length) {
             ev.preventDefault()
@@ -2462,6 +3029,7 @@
             paintHits()
             hits.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' })
           }
+
           if (ev.key === 'Enter') {
             ev.preventDefault()
             pickHit(hitIds[hitIdx])
@@ -2470,35 +3038,80 @@
 
         // ── events ────────────────────────────────────────────────
         document.addEventListener('click', ev => {
-          if (ev.target === findDlg) return findDlg.close() // backdrop
+          // backdrop
+          if (ev.target === findDlg) {
+            return findDlg.close()
+          }
+
           const t = ev.target.closest('button')
-          if (!t || t.disabled) return
-          if (t.id === 'findbtn') return openFind()
-          if (t.id === 'back') return st.focus && go(N.get(st.focus).parent)
-          if (t.id === 'zin') return stepZoom(1)
-          if (t.id === 'zout') return stepZoom(-1)
-          if (t.id === 'zreset') return setZoom(1)
-          if (t.id === 'zfit') return fitZoom()
+
+          if (!t || t.disabled) {
+            return
+          }
+
+          if (t.id === 'findbtn') {
+            return openFind()
+          }
+
+          if (t.id === 'back') {
+            return st.focus && go(N.get(st.focus).parent)
+          }
+
+          if (t.id === 'zin') {
+            return stepZoom(1)
+          }
+
+          if (t.id === 'zout') {
+            return stepZoom(-1)
+          }
+
+          if (t.id === 'zreset') {
+            return setZoom(1)
+          }
+
+          if (t.id === 'zfit') {
+            return fitZoom()
+          }
+
           if (t.dataset.side) {
             st.side = t.dataset.side
             saveView()
             return paintChrome()
           }
-          if (t.dataset.hit) return pickHit(t.dataset.hit)
-          if (t.classList.contains('box')) return go(t.dataset.id)
-          if (t.dataset.go !== undefined) return go(t.dataset.go || null)
-          if (t.dataset.journey) return startJourney(t.dataset.journey, +(t.dataset.step || 0))
-          if (t.dataset.step !== undefined && st.journey) return goStep(+t.dataset.step)
+
+          if (t.dataset.hit) {
+            return pickHit(t.dataset.hit)
+          }
+
+          if (t.classList.contains('box')) {
+            return go(t.dataset.id)
+          }
+
+          if (t.dataset.go !== undefined) {
+            return go(t.dataset.go || null)
+          }
+
+          if (t.dataset.journey) {
+            return startJourney(t.dataset.journey, +(t.dataset.step || 0))
+          }
+
+          if (t.dataset.step !== undefined && st.journey) {
+            return goStep(+t.dataset.step)
+          }
+
           if (t.dataset.tab) {
             st.tab = t.dataset.tab
             render(current)
             return
           }
+
           if (t.id === 'copy') {
             const txt = current.querySelector('pre')?.textContent || ''
+
             const done = ok => {
               t.textContent = ok ? 'Copied' : 'Copy failed'
             }
+
             try {
               navigator.clipboard.writeText(txt).then(
                 () => done(true),
@@ -2507,89 +3120,154 @@
             } catch {
               done(false)
             }
+
             setTimeout(() => {
               t.textContent = 'Copy'
             }, 1600)
             return
           }
-          if (t.id === 'jclose') return endJourney()
-          if (t.id === 'prev') return goStep(st.step - 1)
-          if (t.id === 'next') return goStep(st.step + 1)
+
+          if (t.id === 'jclose') {
+            return endJourney()
+          }
+
+          if (t.id === 'prev') {
+            return goStep(st.step - 1)
+          }
+
+          if (t.id === 'next') {
+            return goStep(st.step + 1)
+          }
         })
+
         document.addEventListener('keydown', ev => {
-          if (ev.target.closest && ev.target.closest('input,textarea')) return
-          if (findDlg.open) return
-          if (ev.metaKey || ev.ctrlKey || ev.altKey) return
+          if (ev.target.closest && ev.target.closest('input,textarea')) {
+            return
+          }
+
+          if (findDlg.open) {
+            return
+          }
+
+          if (ev.metaKey || ev.ctrlKey || ev.altKey) {
+            return
+          }
+
           if (ev.key === '/') {
             ev.preventDefault()
             openFind()
             return
           }
-          if (ev.key === '+' || ev.key === '=') return stepZoom(1)
-          if (ev.key === '-') return stepZoom(-1)
-          if (ev.key === '0') return setZoom(1)
-          if (ev.key === 'f') return fitZoom()
+
+          if (ev.key === '+' || ev.key === '=') {
+            return stepZoom(1)
+          }
+
+          if (ev.key === '-') {
+            return stepZoom(-1)
+          }
+
+          if (ev.key === '0') {
+            return setZoom(1)
+          }
+
+          if (ev.key === 'f') {
+            return fitZoom()
+          }
+
           if (st.journey && (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft')) {
             ev.preventDefault()
             goStep(st.step + (ev.key === 'ArrowRight' ? 1 : -1))
             return
           }
+
           if ((ev.key === 'Escape' || ev.key === 'Backspace') && st.focus) {
             ev.preventDefault()
             go(N.get(st.focus).parent)
           }
         })
+
         // hover or keyboard focus on a card lights up its wires
         const onPoint = ev => {
           const b = ev.target.closest && ev.target.closest('.box')
+
           light(b && current && current.contains(b) ? b.dataset.id : null)
         }
+
         stage.addEventListener('mouseover', ev => HOVER.matches && onPoint(ev))
         stage.addEventListener('mouseleave', () => light(null))
         stage.addEventListener('focusin', onPoint)
         stage.addEventListener('focusout', ev => stage.contains(ev.relatedTarget) || light(null))
+
         // drag the empty canvas to pan a level bigger than the window
         let pan = null
+
         stage.addEventListener('mousedown', ev => {
-          if (ev.button !== 0 || !current || !current.classList.contains('pan') || !current.contains(ev.target)) return
-          if (ev.target.closest('button, a, input, .elabel')) return
+          if (ev.button !== 0 || !current || !current.classList.contains('pan') || !current.contains(ev.target)) {
+            return
+          }
+
+          if (ev.target.closest('button, a, input, .elabel')) {
+            return
+          }
+
           pan = { x: ev.clientX, y: ev.clientY, l: current.scrollLeft, t: current.scrollTop, el: current }
           current.classList.add('panning')
           ev.preventDefault() // no text selection while dragging
         })
+
         addEventListener('mousemove', ev => {
-          if (!pan) return
+          if (!pan) {
+            return
+          }
+
           pan.el.scrollLeft = pan.l - (ev.clientX - pan.x)
           pan.el.scrollTop = pan.t - (ev.clientY - pan.y)
         })
+
         addEventListener('mouseup', () => {
-          if (!pan) return
+          if (!pan) {
+            return
+          }
+
           pan.el.classList.remove('panning')
           pan = null
         })
+
         // pinch / ctrl+wheel zooms the canvas
         stage.addEventListener(
           'wheel',
           ev => {
-            if (!ev.ctrlKey || (st.focus && isLeaf(st.focus))) return
+            if (!ev.ctrlKey || (st.focus && isLeaf(st.focus))) {
+              return
+            }
+
             ev.preventDefault()
             setZoom(st.z * (ev.deltaY < 0 ? 1.08 : 1 / 1.08))
           },
           { passive: false },
         )
+
         addEventListener('hashchange', () => {
           const prev = st.focus
           readHash()
           show(prev)
         })
+
         let rt = 0
+
         const ro = new ResizeObserver(() => {
           clearTimeout(rt)
+
           rt = setTimeout(() => {
-            if (current) render(current)
+            if (current) {
+              render(current)
+            }
+
             paintZoom()
           }, 80)
         })
+
         ro.observe(stage)
 
         readHash()

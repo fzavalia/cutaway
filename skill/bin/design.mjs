@@ -7412,7 +7412,13 @@ var isFile = (p) => {
 };
 function load(input) {
   const root = resolve(input);
-  if (!existsSync(root)) return { errors: [`${input}: not found`], design: null, loc: null };
+  if (!existsSync(root)) {
+    return {
+      errors: [`${input}: not found`],
+      design: null,
+      loc: null
+    };
+  }
   return loadDir(root);
 }
 function makeCtx(root) {
@@ -7430,8 +7436,11 @@ function makeCtx(root) {
     }
   };
   const unknownKeys = (obj, allowed, file, what) => {
-    for (const k of Object.keys(obj))
-      if (!allowed.includes(k)) errors.push(`${file}: ${what}unknown key "${k}" (allowed: ${allowed.join(", ")})`);
+    for (const k of Object.keys(obj)) {
+      if (!allowed.includes(k)) {
+        errors.push(`${file}: ${what}unknown key "${k}" (allowed: ${allowed.join(", ")})`);
+      }
+    }
   };
   const node = (raw, id, parent, file, where) => {
     const fullId = parent ? `${parent}.${id}` : id;
@@ -7441,12 +7450,20 @@ function makeCtx(root) {
       return null;
     }
     unknownKeys(raw, NODE_KEYS, file, tag);
-    if (loc.nodes.has(fullId)) errors.push(`${file}: ${fullId} is already defined in ${loc.nodes.get(fullId)}`);
-    else loc.nodes.set(fullId, file);
+    if (loc.nodes.has(fullId)) {
+      errors.push(`${file}: ${fullId} is already defined in ${loc.nodes.get(fullId)}`);
+    } else {
+      loc.nodes.set(fullId, file);
+    }
     const out = { id };
-    for (const k of ["kind", "title", "summary", "description", "tech", "status"])
-      if (raw[k] !== void 0) out[k] = raw[k];
-    if (raw.code !== void 0) out.code = raw.code;
+    for (const k of ["kind", "title", "summary", "description", "tech", "status"]) {
+      if (raw[k] !== void 0) {
+        out[k] = raw[k];
+      }
+    }
+    if (raw.code !== void 0) {
+      out.code = raw.code;
+    }
     for (const [i, r] of (Array.isArray(raw.relations) ? raw.relations : []).entries()) {
       const w = `${tag}relations[${i}]`;
       if (!isObj(r)) {
@@ -7454,11 +7471,20 @@ function makeCtx(root) {
         continue;
       }
       unknownKeys(r, REL_KEYS, file, `${w} `);
-      relations.push({ from: fullId, to: r.to, kind: r.kind, ...r.label !== void 0 && { label: r.label } });
-      loc.relations.push({ file, where: w });
+      relations.push({
+        from: fullId,
+        to: r.to,
+        kind: r.kind,
+        ...r.label !== void 0 && { label: r.label }
+      });
+      loc.relations.push({
+        file,
+        where: w
+      });
     }
-    if (raw.relations !== void 0 && !Array.isArray(raw.relations))
+    if (raw.relations !== void 0 && !Array.isArray(raw.relations)) {
       errors.push(`${file}: ${tag}relations must be a list`);
+    }
     const kids = [];
     for (const [i, c] of (Array.isArray(raw.children) ? raw.children : []).entries()) {
       if (!isObj(c) || typeof c.id !== "string") {
@@ -7467,13 +7493,28 @@ function makeCtx(root) {
       }
       const where2 = `${tag}children[${i}] (${c.id})`;
       const k = node(c, c.id, fullId, file, where2);
-      if (k) kids.push(normalized(k, file, `${where2} order`, errors));
+      if (k) {
+        kids.push(normalized(k, file, `${where2} order`, errors));
+      }
     }
-    if (raw.children !== void 0 && !Array.isArray(raw.children))
+    if (raw.children !== void 0 && !Array.isArray(raw.children)) {
       errors.push(`${file}: ${tag}children must be a list`);
-    return { out, kids, order: raw.order };
+    }
+    return {
+      out,
+      kids,
+      order: raw.order
+    };
   };
-  return { errors, loc, relations, rel, readYaml, unknownKeys, node };
+  return {
+    errors,
+    loc,
+    relations,
+    rel,
+    readYaml,
+    unknownKeys,
+    node
+  };
 }
 function normalized({ out, kids, order }, file, key, errors, more = []) {
   const ordered = applyOrder([...kids, ...more], order, file, key, errors);
@@ -7485,7 +7526,9 @@ function normalized({ out, kids, order }, file, key, errors, more = []) {
   };
 }
 function applyOrder(kids, order, file, key, errors, what = "child") {
-  if (order === void 0) return kids;
+  if (order === void 0) {
+    return kids;
+  }
   const tag = `${file}: ${key}`;
   if (!Array.isArray(order)) {
     errors.push(`${tag} must be a list of ${what} ids`);
@@ -7494,32 +7537,51 @@ function applyOrder(kids, order, file, key, errors, what = "child") {
   const byId = new Map(kids.map((k) => [k.id, k]));
   const seen = /* @__PURE__ */ new Set();
   for (const id of order) {
-    if (seen.has(id)) errors.push(`${tag} lists "${id}" twice`);
-    else if (!byId.has(id))
+    if (seen.has(id)) {
+      errors.push(`${tag} lists "${id}" twice`);
+    } else if (!byId.has(id)) {
       errors.push(`${tag} lists "${id}", which is not a ${what} (have: ${[...byId.keys()].join(", ") || "none"})`);
+    }
     seen.add(id);
   }
-  return [...[...seen].filter((id) => byId.has(id)).map((id) => byId.get(id)), ...kids.filter((k) => !seen.has(k.id))];
+  const listed = [...seen].filter((id) => byId.has(id)).map((id) => byId.get(id));
+  const rest = kids.filter((k) => !seen.has(k.id));
+  return [...listed, ...rest];
 }
 function journey(raw, id, file, tag, ctx) {
   if (!isObj(raw)) {
     ctx.errors.push(`${file}: ${tag}must be a mapping`);
-    return { id, steps: [] };
+    return {
+      id,
+      steps: []
+    };
   }
   ctx.unknownKeys(raw, JOURNEY_KEYS, file, tag);
-  if (raw.id !== void 0 && raw.id !== id)
+  if (raw.id !== void 0 && raw.id !== id) {
     ctx.errors.push(`${file}: ${tag}id "${raw.id}" must match the file name "${id}"`);
+  }
   const steps = Array.isArray(raw.steps) ? raw.steps : [];
-  if (!Array.isArray(raw.steps)) ctx.errors.push(`${file}: ${tag}steps must be a list`);
-  steps.forEach(
-    (s, i) => isObj(s) ? ctx.unknownKeys(s, STEP_KEYS, file, `${tag}steps[${i}] `) : ctx.errors.push(`${file}: ${tag}steps[${i}] must be a mapping like { from, to, label }`)
-  );
-  return { id, title: raw.title, ...raw.actor !== void 0 && { actor: raw.actor }, steps };
+  if (!Array.isArray(raw.steps)) {
+    ctx.errors.push(`${file}: ${tag}steps must be a list`);
+  }
+  for (const [i, s] of steps.entries()) {
+    if (isObj(s)) {
+      ctx.unknownKeys(s, STEP_KEYS, file, `${tag}steps[${i}] `);
+    } else {
+      ctx.errors.push(`${file}: ${tag}steps[${i}] must be a mapping like { from, to, label }`);
+    }
+  }
+  return {
+    id,
+    title: raw.title,
+    ...raw.actor !== void 0 && { actor: raw.actor },
+    steps
+  };
 }
 function loadDir(root) {
   const ctx = makeCtx(root);
   const appPath = join(root, "app.yaml");
-  if (!existsSync(appPath))
+  if (!existsSync(appPath)) {
     return {
       errors: [
         `${relative(process.cwd(), root) || "."}: no app.yaml (is this a design folder? run "init" to create one)`
@@ -7527,6 +7589,7 @@ function loadDir(root) {
       design: null,
       loc: ctx.loc
     };
+  }
   const app = ctx.readYaml(appPath) ?? {};
   ctx.unknownKeys(app, APP_KEYS, "app.yaml", "");
   ctx.loc.app = "app.yaml";
@@ -7547,13 +7610,19 @@ function loadDir(root) {
     const kids = [];
     for (const f of yamls) {
       const id = f.slice(0, -5);
-      const path = join(dir, f), file = ctx.rel(path);
+      const path = join(dir, f);
+      const file = ctx.rel(path);
       const raw = ctx.readYaml(path);
-      if (!raw) continue;
-      if (raw.id !== void 0 && raw.id !== id)
+      if (!raw) {
+        continue;
+      }
+      if (raw.id !== void 0 && raw.id !== id) {
         ctx.errors.push(`${file}: id "${raw.id}" must match the file name "${id}"`);
+      }
       const n = ctx.node(raw, id, parent, file, "");
-      if (!n) continue;
+      if (!n) {
+        continue;
+      }
       const fullId = parent ? `${parent}.${id}` : id;
       const pseudoF = `${id}.pseudo`;
       const hasPseudo = entries.includes(pseudoF) && isFile(join(dir, pseudoF));
@@ -7562,19 +7631,26 @@ function loadDir(root) {
         return m && m[1] === id && isFile(join(dir, e));
       });
       if (hasPseudo || snippets.length) {
-        if (raw.code !== void 0)
+        if (raw.code !== void 0) {
           ctx.errors.push(`${file}: has inline "code" and sidecar files; keep code in the sidecars only`);
+        }
         const code = {};
         if (hasPseudo) {
           code.pseudo = readText(join(dir, pseudoF));
           used.add(pseudoF);
         }
-        if (snippets.length > 1)
+        if (snippets.length > 1) {
           ctx.errors.push(`${file}: more than one snippet sidecar (${snippets.join(", ")}); keep one`);
+        }
         if (snippets.length) {
           const s = snippets[0];
-          code.snippet = { lang: s.match(SNIPPET_RE)[2], source: readText(join(dir, s)) };
-          snippets.forEach((x) => used.add(x));
+          code.snippet = {
+            lang: s.match(SNIPPET_RE)[2],
+            source: readText(join(dir, s))
+          };
+          for (const x of snippets) {
+            used.add(x);
+          }
         }
         n.out.code = code;
       }
@@ -7587,7 +7663,9 @@ function loadDir(root) {
       kids.push(normalized(n, file, "order", ctx.errors, fileKids));
     }
     for (const e of entries) {
-      if (used.has(e)) continue;
+      if (used.has(e)) {
+        continue;
+      }
       const p = join(dir, e);
       if (isDir(p)) {
         ctx.errors.push(
@@ -7603,18 +7681,23 @@ function loadDir(root) {
     return kids;
   };
   const nodesDir = join(root, "nodes");
-  if (!existsSync(nodesDir)) ctx.errors.push("nodes/: missing (each top-level node is nodes/<id>.yaml)");
+  if (!existsSync(nodesDir)) {
+    ctx.errors.push("nodes/: missing (each top-level node is nodes/<id>.yaml)");
+  }
   const tops = applyOrder(readFolder(nodesDir, null), app.order, "app.yaml", "order", ctx.errors, "top-level node");
   const jDir = join(root, "journeys");
   let journeys = [];
   for (const f of listDir(jDir)) {
-    const path = join(jDir, f), file = ctx.rel(path);
+    const path = join(jDir, f);
+    const file = ctx.rel(path);
     if (!f.endsWith(".yaml") || isDir(path)) {
       ctx.errors.push(`${file}: unexpected file (journeys/ holds only <id>.yaml)`);
       continue;
     }
     const raw = ctx.readYaml(path);
-    if (!raw) continue;
+    if (!raw) {
+      continue;
+    }
     const id = f.slice(0, -5);
     ctx.loc.journeys.set(id, file);
     journeys.push(journey(raw, id, file, "", ctx));
@@ -7628,7 +7711,11 @@ function loadDir(root) {
     relations: ctx.relations,
     journeys
   };
-  return { design, loc: ctx.loc, errors: ctx.errors };
+  return {
+    design,
+    loc: ctx.loc,
+    errors: ctx.errors
+  };
 }
 
 // src/validate.mjs
@@ -7652,21 +7739,30 @@ var MAX_CHILDREN = 12;
 var MAX_STEPS = 9;
 var isObj2 = (v) => v && typeof v === "object" && !Array.isArray(v);
 function validate(design, loc) {
-  const errors = [], warnings = [];
+  const errors = [];
+  const warnings = [];
   const nodeFile = (id) => loc?.nodes?.get(id) ?? loc?.app ?? "";
   const at = (file, msg) => file ? `${file}: ${msg}` : msg;
   const nodes = /* @__PURE__ */ new Map();
-  if (!design.title) errors.push(at(loc?.app, "missing title"));
-  if (!design.summary) warnings.push(at(loc?.app, "missing summary (one line about the app)"));
-  if (!design.nodes?.length) errors.push(at(loc?.app, "the design has no nodes"));
+  if (!design.title) {
+    errors.push(at(loc?.app, "missing title"));
+  }
+  if (!design.summary) {
+    warnings.push(at(loc?.app, "missing summary (one line about the app)"));
+  }
+  if (!design.nodes?.length) {
+    errors.push(at(loc?.app, "the design has no nodes"));
+  }
   const walk = (list, parent) => {
-    if (list.length > MAX_CHILDREN)
+    if (list.length > MAX_CHILDREN) {
+      const where = parent ? nodeFile(parent) : loc?.app;
       warnings.push(
         at(
-          parent ? nodeFile(parent) : loc?.app,
+          where,
           `${parent ?? "the overview"} has ${list.length} children; more than ${MAX_CHILDREN} gets cramped, group them under new nodes`
         )
       );
+    }
     for (const n of list) {
       const fullId = parent ? `${parent}.${n.id}` : n.id;
       const f = nodeFile(fullId);
@@ -7674,38 +7770,55 @@ function validate(design, loc) {
         errors.push(at(f, `id "${n.id}" must be camelCase letters/digits (it becomes the file name and the URL #hash)`));
         continue;
       }
-      if (!parent && n.id === "journey") errors.push(at(f, 'top-level id "journey" is reserved for journey links'));
-      nodes.set(fullId, { n, parent });
-      if (!KINDS.includes(n.kind))
+      if (!parent && n.id === "journey") {
+        errors.push(at(f, 'top-level id "journey" is reserved for journey links'));
+      }
+      nodes.set(fullId, {
+        n,
+        parent
+      });
+      if (!KINDS.includes(n.kind)) {
         errors.push(at(f, `${fullId}: unknown kind "${n.kind}" (expected ${KINDS.join("|")})`));
-      if (!n.title) errors.push(at(f, `${fullId}: missing title`));
-      if (!n.summary) errors.push(at(f, `${fullId}: missing summary`));
-      if (n.status !== void 0 && !["planned", "deprecated"].includes(n.status))
+      }
+      if (!n.title) {
+        errors.push(at(f, `${fullId}: missing title`));
+      }
+      if (!n.summary) {
+        errors.push(at(f, `${fullId}: missing summary`));
+      }
+      if (n.status !== void 0 && !["planned", "deprecated"].includes(n.status)) {
         errors.push(at(f, `${fullId}: status must be planned|deprecated`));
+      }
       const isLeaf = !n.children?.length;
-      if (isLeaf && NEEDS_CODE.includes(n.kind) && !n.code?.pseudo)
+      if (isLeaf && NEEDS_CODE.includes(n.kind) && !n.code?.pseudo) {
         errors.push(
           at(f, `${fullId}: a leaf ${n.kind} needs pseudocode (${fullId.split(".").pop()}.pseudo next to its yaml)`)
         );
+      }
       if (n.code !== void 0) {
-        if (typeof n.code !== "object" || n.code === null)
+        if (typeof n.code !== "object" || n.code === null) {
           errors.push(at(f, `${fullId}: code must be a mapping with pseudo and/or snippet`));
-        else {
-          for (const k of Object.keys(n.code))
-            if (!["pseudo", "snippet"].includes(k)) errors.push(at(f, `${fullId}: code has unknown key "${k}"`));
-          if (n.code.pseudo !== void 0 && typeof n.code.pseudo !== "string")
+        } else {
+          for (const k of Object.keys(n.code)) {
+            if (!["pseudo", "snippet"].includes(k)) {
+              errors.push(at(f, `${fullId}: code has unknown key "${k}"`));
+            }
+          }
+          if (n.code.pseudo !== void 0 && typeof n.code.pseudo !== "string") {
             errors.push(at(f, `${fullId}: code.pseudo must be text`));
+          }
           const sn = n.code.snippet;
           if (sn !== void 0) {
-            if (!isObj2(sn) || typeof sn.lang !== "string" || typeof sn.source !== "string" || !sn.source)
+            if (!isObj2(sn) || typeof sn.lang !== "string" || typeof sn.source !== "string" || !sn.source) {
               errors.push(at(f, `${fullId}: code.snippet needs lang + source (both text)`));
-            else if (!/^[A-Za-z0-9+-]+$/.test(sn.lang))
+            } else if (!/^[A-Za-z0-9+-]+$/.test(sn.lang)) {
               errors.push(
                 at(
                   f,
                   `${fullId}: code.snippet lang "${sn.lang}" may only use letters, digits, + and - (it becomes the file extension)`
                 )
               );
+            }
           }
         }
       }
@@ -7719,53 +7832,75 @@ function validate(design, loc) {
     const l = loc?.relations?.[i];
     const where = `${l?.where ?? `relations[${i}]`} (${relKey(r.from, r.to)})`;
     const f = l?.file ?? loc?.app;
-    if (!nodes.has(r.from)) errors.push(at(f, `${where}: unknown "from" ${r.from}`));
-    if (!nodes.has(r.to))
+    if (!nodes.has(r.from)) {
+      errors.push(at(f, `${where}: unknown "from" ${r.from}`));
+    }
+    if (!nodes.has(r.to)) {
       errors.push(at(f, `${where}: unknown "to" ${r.to} (use the full dotted id, e.g. wallet.gateway.rpcConnect)`));
-    if (r.from === r.to) errors.push(at(f, `${where}: a node cannot relate to itself`));
-    if (!REL_KINDS.includes(r.kind))
+    }
+    if (r.from === r.to) {
+      errors.push(at(f, `${where}: a node cannot relate to itself`));
+    }
+    if (!REL_KINDS.includes(r.kind)) {
       errors.push(at(f, `${where}: unknown kind "${r.kind}" (expected ${REL_KINDS.join("|")})`));
-    if (relations.has(relKey(r.from, r.to) + r.kind)) warnings.push(at(f, `${where}: duplicate ${r.kind} relation`));
+    }
+    if (relations.has(relKey(r.from, r.to) + r.kind)) {
+      warnings.push(at(f, `${where}: duplicate ${r.kind} relation`));
+    }
     relations.add(relKey(r.from, r.to));
     relations.add(relKey(r.from, r.to) + r.kind);
   }
   const journeyIds = /* @__PURE__ */ new Set();
   for (const j of design.journeys ?? []) {
     const f = loc?.journeys?.get(j.id) ?? loc?.app;
-    if (!j.id || !/^[a-zA-Z][a-zA-Z0-9]*$/.test(j.id))
+    if (!j.id || !/^[a-zA-Z][a-zA-Z0-9]*$/.test(j.id)) {
       errors.push(at(f, `journey id "${j.id}" must be camelCase letters/digits`));
-    if (journeyIds.has(j.id)) errors.push(at(f, `duplicate journey id: ${j.id}`));
+    }
+    if (journeyIds.has(j.id)) {
+      errors.push(at(f, `duplicate journey id: ${j.id}`));
+    }
     journeyIds.add(j.id);
-    if (!j.title) errors.push(at(f, `journey ${j.id}: missing title`));
-    if (j.actor && !nodes.has(j.actor)) errors.push(at(f, `journey ${j.id}: unknown actor ${j.actor}`));
-    if (!j.steps?.length) errors.push(at(f, `journey ${j.id}: has no steps`));
-    if (j.steps?.length > MAX_STEPS)
+    if (!j.title) {
+      errors.push(at(f, `journey ${j.id}: missing title`));
+    }
+    if (j.actor && !nodes.has(j.actor)) {
+      errors.push(at(f, `journey ${j.id}: unknown actor ${j.actor}`));
+    }
+    if (!j.steps?.length) {
+      errors.push(at(f, `journey ${j.id}: has no steps`));
+    }
+    if (j.steps?.length > MAX_STEPS) {
       warnings.push(
         at(
           f,
           `journey ${j.id}: ${j.steps.length} steps; keep journeys to about 6\u2013${MAX_STEPS} and put detail at the endpoint level`
         )
       );
+    }
     for (const [i, s] of (j.steps ?? []).entries()) {
-      if (!s || typeof s !== "object") continue;
+      if (!s || typeof s !== "object") {
+        continue;
+      }
       const where = `journey ${j.id} step ${i + 1} (${relKey(s.from, s.to)})`;
       if (!nodes.has(s.from) || !nodes.has(s.to)) {
         errors.push(at(f, `${where}: unknown ${[s.from, s.to].filter((x) => !nodes.has(x)).join(", ")}`));
         continue;
       }
-      if (!relations.has(relKey(s.from, s.to)))
+      if (!relations.has(relKey(s.from, s.to))) {
         errors.push(
           at(
             f,
             `${where}: no matching relation declared (add { to: ${s.to}, kind: \u2026, label: \u2026 } to relations in ${nodeFile(s.from)})`
           )
         );
-      if (s.back !== void 0 && typeof s.back !== "boolean")
+      }
+      if (s.back !== void 0 && typeof s.back !== "boolean") {
         errors.push(at(f, `${where}: back must be true or false`));
+      }
     }
   }
   const touched = /* @__PURE__ */ new Set();
-  for (const r of design.relations ?? [])
+  for (const r of design.relations ?? []) {
     for (const id of [r.from, r.to]) {
       let cur = id;
       while (cur && nodes.has(cur)) {
@@ -7773,13 +7908,20 @@ function validate(design, loc) {
         cur = nodes.get(cur).parent;
       }
     }
-  for (const id of nodes.keys())
-    if (!touched.has(id))
+  }
+  for (const id of nodes.keys()) {
+    if (!touched.has(id)) {
       errors.push(at(nodeFile(id), `orphan: ${id} has no relations (nothing points to it or from it)`));
+    }
+  }
   return {
     errors,
     warnings,
-    stats: { nodes: nodes.size, relations: design.relations?.length ?? 0, journeys: journeyIds.size }
+    stats: {
+      nodes: nodes.size,
+      relations: design.relations?.length ?? 0,
+      journeys: journeyIds.size
+    }
   };
 }
 
@@ -7791,15 +7933,31 @@ var LIVE_MARKER = "/*__LIVE__*/";
 var LIVE_SCRIPT = "new EventSource('/__events').addEventListener('reload', () => location.reload());";
 function check(input) {
   const l = load(input);
-  if (!l.design) return { ...l, warnings: [], stats: null };
+  if (!l.design) {
+    return {
+      ...l,
+      warnings: [],
+      stats: null
+    };
+  }
   const v = validate(l.design, l.loc);
-  return { ...l, errors: [...l.errors, ...v.errors], warnings: v.warnings, stats: v.stats };
+  return {
+    ...l,
+    errors: [...l.errors, ...v.errors],
+    warnings: v.warnings,
+    stats: v.stats
+  };
 }
 function renderHtml(design, { live = false } = {}) {
-  if (!VIEWER) throw new Error("viewer.html not found next to the CLI");
+  if (!VIEWER) {
+    throw new Error("viewer.html not found next to the CLI");
+  }
   const template = readFileSync2(VIEWER, "utf8");
-  for (const m of [DESIGN_MARKER, LIVE_MARKER])
-    if (!template.includes(m)) throw new Error(`viewer.html is missing ${m}`);
+  for (const m of [DESIGN_MARKER, LIVE_MARKER]) {
+    if (!template.includes(m)) {
+      throw new Error(`viewer.html is missing ${m}`);
+    }
+  }
   const json = JSON.stringify(design).replace(/<\//g, "<\\/");
   return template.replace(DESIGN_MARKER, () => json).replace(LIVE_MARKER, () => live ? LIVE_SCRIPT : "");
 }
@@ -7826,11 +7984,21 @@ var toYaml = (obj) => {
   const doc = new import_yaml2.Document(obj);
   for (const k of ["relations", "steps", "order", "journeyOrder"]) {
     const seq = doc.get(k, true);
-    if (!seq?.items) continue;
-    if (k === "order" || k === "journeyOrder") seq.flow = true;
-    else for (const item of seq.items) item.flow = true;
+    if (!seq?.items) {
+      continue;
+    }
+    if (k === "order" || k === "journeyOrder") {
+      seq.flow = true;
+    } else {
+      for (const item of seq.items) {
+        item.flow = true;
+      }
+    }
   }
-  return doc.toString({ lineWidth: 0, flowCollectionPadding: true });
+  return doc.toString({
+    lineWidth: 0,
+    flowCollectionPadding: true
+  });
 };
 var differs = (ids) => ids.join() !== [...ids].sort().join();
 function writeSharded(design, outDir) {
@@ -7838,40 +8006,74 @@ function writeSharded(design, outDir) {
   const write = (rel, text) => {
     const p = join3(outDir, rel);
     const up = relative2(resolve2(outDir), resolve2(p));
-    if (!up || up === ".." || up.startsWith(".." + sep) || isAbsolute(up))
+    if (!up || up === ".." || up.startsWith(".." + sep) || isAbsolute(up)) {
       throw new Error(`refusing to write outside ${outDir}: ${rel}`);
+    }
     mkdirSync(join3(p, ".."), { recursive: true });
     writeFileSync(p, text);
     written.push(rel);
   };
   const outgoing = /* @__PURE__ */ new Map();
   for (const r of design.relations ?? []) {
-    if (!outgoing.has(r.from)) outgoing.set(r.from, []);
-    outgoing.get(r.from).push({ to: r.to, kind: r.kind, ...r.label !== void 0 && { label: r.label } });
+    if (!outgoing.has(r.from)) {
+      outgoing.set(r.from, []);
+    }
+    outgoing.get(r.from).push({
+      to: r.to,
+      kind: r.kind,
+      ...r.label !== void 0 && { label: r.label }
+    });
   }
-  const app = { title: design.title, summary: design.summary };
+  const app = {
+    title: design.title,
+    summary: design.summary
+  };
   const tops = (design.nodes ?? []).map((n) => n.id);
-  if (design.ordered || differs(tops)) app.order = tops;
+  if (design.ordered || differs(tops)) {
+    app.order = tops;
+  }
   const jids = (design.journeys ?? []).map((j) => j.id);
-  if (differs(jids)) app.journeyOrder = jids;
+  if (differs(jids)) {
+    app.journeyOrder = jids;
+  }
   write("app.yaml", toYaml(app));
   const node = (n, parentPath) => {
     const path = [...parentPath, n.id];
     const fullId = path.join(".");
     const base = join3("nodes", ...path);
     const o = {};
-    for (const k of ["kind", "title", "summary", "tech", "status", "description"]) if (n[k] !== void 0) o[k] = n[k];
+    for (const k of ["kind", "title", "summary", "tech", "status", "description"]) {
+      if (n[k] !== void 0) {
+        o[k] = n[k];
+      }
+    }
     const kids = (n.children ?? []).map((c) => c.id);
-    if (n.ordered || differs(kids)) o.order = kids;
-    if (outgoing.has(fullId)) o.relations = outgoing.get(fullId);
+    if (n.ordered || differs(kids)) {
+      o.order = kids;
+    }
+    if (outgoing.has(fullId)) {
+      o.relations = outgoing.get(fullId);
+    }
     write(base + ".yaml", toYaml(o));
-    if (n.code?.pseudo) write(base + ".pseudo", n.code.pseudo);
-    if (n.code?.snippet) write(`${base}.snippet.${n.code.snippet.lang}`, n.code.snippet.source);
-    for (const c of n.children ?? []) node(c, path);
+    if (n.code?.pseudo) {
+      write(base + ".pseudo", n.code.pseudo);
+    }
+    if (n.code?.snippet) {
+      write(`${base}.snippet.${n.code.snippet.lang}`, n.code.snippet.source);
+    }
+    for (const c of n.children ?? []) {
+      node(c, path);
+    }
   };
-  for (const n of design.nodes ?? []) node(n, []);
+  for (const n of design.nodes ?? []) {
+    node(n, []);
+  }
   for (const j of design.journeys ?? []) {
-    const o = { title: j.title, ...j.actor !== void 0 && { actor: j.actor }, steps: j.steps };
+    const o = {
+      title: j.title,
+      ...j.actor !== void 0 && { actor: j.actor },
+      steps: j.steps
+    };
     write(join3("journeys", j.id + ".yaml"), toYaml(o));
   }
   write(".gitignore", "dist/\n");
@@ -7905,20 +8107,29 @@ function serve(input, { port = 4173, host = "127.0.0.1", out, log = console.log 
       page = errorHtml([`build failed: ${e?.message ?? e}`], [], { live: true });
       log(`\u2717 build failed: ${e?.message ?? e}`);
     }
-    for (const res of clients) res.write("event: reload\ndata: 1\n\n");
+    for (const res of clients) {
+      res.write("event: reload\ndata: 1\n\n");
+    }
   };
   rebuild();
   const server = createServer((req, res) => {
     const url = new URL(req.url, "http://x");
     if (url.pathname === "/__events") {
-      res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive" });
+      res.writeHead(200, {
+        "content-type": "text/event-stream",
+        "cache-control": "no-store",
+        connection: "keep-alive"
+      });
       res.write(": connected\n\n");
       clients.add(res);
       req.on("close", () => clients.delete(res));
       return;
     }
     if (url.pathname === "/" || url.pathname === "/index.html") {
-      res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+      res.writeHead(200, {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store"
+      });
       return res.end(page);
     }
     res.writeHead(404).end("not found");
@@ -7926,8 +8137,11 @@ function serve(input, { port = 4173, host = "127.0.0.1", out, log = console.log 
   let timer = null;
   const watcher = watch(input, { recursive: true }, (_e, name) => {
     const rel = name ? String(name) : "";
-    if (rel.split(sep2).some((p) => p.startsWith(".") && p.length > 1) || rel === "dist" || rel.startsWith("dist" + sep2))
+    const hidden = rel.split(sep2).some((p) => p.startsWith(".") && p.length > 1);
+    const built = rel === "dist" || rel.startsWith("dist" + sep2);
+    if (hidden || built) {
       return;
+    }
     clearTimeout(timer);
     timer = setTimeout(rebuild, 120);
   });
@@ -7935,8 +8149,11 @@ function serve(input, { port = 4173, host = "127.0.0.1", out, log = console.log 
     let tries = 0;
     const listen = (p) => server.listen(p, host);
     server.on("error", (e) => {
-      if (e.code === "EADDRINUSE" && port !== 0 && tries++ < 20) listen(port + tries);
-      else rejectReady(e);
+      if (e.code === "EADDRINUSE" && port !== 0 && tries++ < 20) {
+        listen(port + tries);
+      } else {
+        rejectReady(e);
+      }
     });
     server.on("listening", () => resolveReady(`http://${host}:${server.address().port}/`));
     listen(port);
@@ -7944,10 +8161,15 @@ function serve(input, { port = 4173, host = "127.0.0.1", out, log = console.log 
   const close = () => {
     watcher.close();
     clearTimeout(timer);
-    for (const c of clients) c.end();
+    for (const c of clients) {
+      c.end();
+    }
     server.close();
   };
-  return { ready, close };
+  return {
+    ready,
+    close
+  };
 }
 
 // src/cli.mjs
@@ -7968,28 +8190,38 @@ var flags = {};
 var pos = [];
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
-  if (a === "-o") flags.out = argv[++i];
-  else if (a.startsWith("--")) {
+  if (a === "-o") {
+    flags.out = argv[++i];
+  } else if (a.startsWith("--")) {
     const [k, v] = a.slice(2).split("=");
     flags[k] = v ?? (argv[i + 1] && !argv[i + 1].startsWith("-") ? argv[++i] : true);
-  } else pos.push(a);
+  } else {
+    pos.push(a);
+  }
 }
 var fail = (msg) => {
   console.error(msg);
   process.exit(1);
 };
 var findDir = (given) => {
-  if (given) return given;
-  if (existsSync3(join4(DEFAULT_DIR, "app.yaml"))) return DEFAULT_DIR;
+  if (given) {
+    return given;
+  }
+  if (existsSync3(join4(DEFAULT_DIR, "app.yaml"))) {
+    return DEFAULT_DIR;
+  }
   fail(`No design folder at ${DEFAULT_DIR} (no app.yaml). Pass the folder, or run "init".`);
 };
 var shown = (p) => relative3(process.cwd(), p) || ".";
 var defaultOut = (input) => join4(input, "dist", "index.html");
 var report = (r, input) => {
-  for (const w of r.warnings) console.error(`warning: ${w}`);
-  if (r.errors.length)
+  for (const w of r.warnings) {
+    console.error(`warning: ${w}`);
+  }
+  if (r.errors.length) {
     fail(`\u2717 ${r.errors.length} problem(s) in ${shown(resolve3(input))}:
   - ${r.errors.join("\n  - ")}`);
+  }
 };
 var loaded = (input) => {
   const r = check(input);
@@ -7999,18 +8231,40 @@ var loaded = (input) => {
 var cmds = {
   init() {
     const dir = pos[0] ?? DEFAULT_DIR;
-    if (existsSync3(join4(dir, "app.yaml"))) fail(`${dir}/app.yaml already exists`);
-    if (existsSync3(dir) && readdirSync2(dir).length) fail(`${dir} is not empty`);
+    if (existsSync3(join4(dir, "app.yaml"))) {
+      fail(`${dir}/app.yaml already exists`);
+    }
+    if (existsSync3(dir) && readdirSync2(dir).length) {
+      fail(`${dir} is not empty`);
+    }
     const title = typeof flags.title === "string" ? flags.title : "My app";
     const files = writeSharded(
       {
         title,
         summary: typeof flags.summary === "string" ? flags.summary : "One line about what the app does",
         nodes: [
-          { id: "user", kind: "actor", title: "User", summary: "The person using the app" },
-          { id: "app", kind: "system", title, summary: "The app we are designing", status: "planned" }
+          {
+            id: "user",
+            kind: "actor",
+            title: "User",
+            summary: "The person using the app"
+          },
+          {
+            id: "app",
+            kind: "system",
+            title,
+            summary: "The app we are designing",
+            status: "planned"
+          }
         ],
-        relations: [{ from: "user", to: "app", kind: "interacts", label: "uses" }],
+        relations: [
+          {
+            from: "user",
+            to: "app",
+            kind: "interacts",
+            label: "uses"
+          }
+        ],
         journeys: []
       },
       dir
@@ -8021,13 +8275,15 @@ var cmds = {
     console.log(`\u2713 created ${dir}/ (${files.filter((f) => !f.startsWith(".")).join(", ")})`);
   },
   check() {
-    const input = findDir(pos[0]), r = loaded(input);
+    const input = findDir(pos[0]);
+    const r = loaded(input);
     console.log(
       `\u2713 ${r.stats.nodes} nodes, ${r.stats.relations} relations, ${r.stats.journeys} journeys${r.warnings.length ? `, ${r.warnings.length} warning(s)` : ""}`
     );
   },
   build() {
-    const input = findDir(pos[0]), r = loaded(input);
+    const input = findDir(pos[0]);
+    const r = loaded(input);
     const out = resolve3(flags.out ?? defaultOut(input));
     mkdirSync3(dirname3(out), { recursive: true });
     writeFileSync3(out, renderHtml(r.design));
@@ -8037,12 +8293,18 @@ var cmds = {
   },
   async serve() {
     const input = findDir(pos[0]);
-    const s = serve(input, { port: flags.port !== void 0 ? +flags.port : 4173, out: resolve3(defaultOut(input)) });
+    const s = serve(input, {
+      port: flags.port !== void 0 ? +flags.port : 4173,
+      out: resolve3(defaultOut(input))
+    });
     console.log(`Live preview: ${await s.ready}  (watching ${shown(resolve3(input))}; Ctrl+C to stop)`);
   },
   tree() {
-    const input = findDir(pos[0]), l = load(input);
-    if (!l.design) fail(l.errors.join("\n"));
+    const input = findDir(pos[0]);
+    const l = load(input);
+    if (!l.design) {
+      fail(l.errors.join("\n"));
+    }
     const depth = flags.depth !== void 0 ? +flags.depth : Infinity;
     const under = typeof flags.under === "string" ? flags.under : null;
     const d = l.design;
@@ -8059,34 +8321,53 @@ var cmds = {
             `${"  ".repeat(Math.max(rel, 0))}${id}  [${n.kind}${n.status ? ", " + n.status : ""}] ${n.title}${kids}  \u2014 ${l.loc.nodes.get(id)}`
           );
         }
-        if (inScope || onPath) walk(n.children ?? [], id, lvl + 1);
+        if (inScope || onPath) {
+          walk(n.children ?? [], id, lvl + 1);
+        }
       }
     };
-    if (!under) console.log(`${d.title} \u2014 ${d.summary ?? ""}`);
+    if (!under) {
+      console.log(`${d.title} \u2014 ${d.summary ?? ""}`);
+    }
     walk(d.nodes, null, 0);
-    if (under && !lines.length) fail(`no node ${under}`);
+    if (under && !lines.length) {
+      fail(`no node ${under}`);
+    }
     console.log(lines.join("\n"));
     if (!under) {
       console.log(`
 journeys:`);
-      for (const j of d.journeys)
+      for (const j of d.journeys) {
         console.log(`  ${j.id}  ${j.title} (${j.steps.length} steps)  \u2014 ${l.loc.journeys.get(j.id)}`);
-      if (!d.journeys.length) console.log("  (none)");
+      }
+      if (!d.journeys.length) {
+        console.log("  (none)");
+      }
     }
-    if (l.errors.length) console.error(`
+    if (l.errors.length) {
+      console.error(`
 (${l.errors.length} load problem(s); run "check")`);
+    }
   },
   show() {
     const id = pos[0];
-    if (!id) fail("usage: show <id> [dir]");
-    const input = findDir(pos[1]), l = load(input);
-    if (!l.design) fail(l.errors.join("\n"));
+    if (!id) {
+      fail("usage: show <id> [dir]");
+    }
+    const input = findDir(pos[1]);
+    const l = load(input);
+    if (!l.design) {
+      fail(l.errors.join("\n"));
+    }
     const d = l.design;
     const all = /* @__PURE__ */ new Map();
     const walk = (list, parent2) => {
       for (const n2 of list) {
         const f = parent2 ? `${parent2}.${n2.id}` : n2.id;
-        all.set(f, { n: n2, parent: parent2 });
+        all.set(f, {
+          n: n2,
+          parent: parent2
+        });
         walk(n2.children ?? [], f);
       }
     };
@@ -8095,11 +8376,11 @@ journeys:`);
     if (!all.has(id) && j) {
       console.log(`journey ${j.id}: ${j.title}  \u2014 ${l.loc.journeys.get(j.id)}${j.actor ? `
 actor: ${j.actor}` : ""}`);
-      j.steps.forEach(
-        (s, i) => console.log(
+      for (const [i, s] of j.steps.entries()) {
+        console.log(
           `  ${i + 1}. ${s.back ? `${s.to} \u21E0 ${s.from}` : `${s.from} \u2192 ${s.to}`}  ${s.label ?? ""}${s.back ? "  (back)" : ""}`
-        )
-      );
+        );
+      }
       return;
     }
     if (!all.has(id)) {
@@ -8123,23 +8404,34 @@ children: ${n.children.map((c) => c.id).join(", ")}` : ""}`
     const out = d.relations.filter((r) => inside(r.from) && !inside(r.to));
     const inn = d.relations.filter((r) => inside(r.to) && !inside(r.from));
     const fmt = (r, other) => `  ${r.kind} ${other}${r.label ? `  "${r.label}"` : ""}`;
-    if (out.length)
+    if (out.length) {
       console.log(`out:
 ${out.map((r) => fmt(r, (r.from !== id ? r.from + " \u2192 " : "\u2192 ") + r.to)).join("\n")}`);
-    if (inn.length)
+    }
+    if (inn.length) {
       console.log(`in:
 ${inn.map((r) => fmt(r, "\u2190 " + r.from + (r.to !== id ? ` (into ${r.to})` : ""))).join("\n")}`);
+    }
     const js = [];
-    for (const jj of d.journeys)
-      jj.steps.forEach((s, i) => {
-        if (inside(s.from) || inside(s.to)) js.push(`  ${jj.id} step ${i + 1}: ${s.label ?? ""}`);
-      });
-    if (js.length) console.log(`journeys:
+    for (const jj of d.journeys) {
+      for (const [i, s] of jj.steps.entries()) {
+        if (inside(s.from) || inside(s.to)) {
+          js.push(`  ${jj.id} step ${i + 1}: ${s.label ?? ""}`);
+        }
+      }
+    }
+    if (js.length) {
+      console.log(`journeys:
 ${js.join("\n")}`);
+    }
   }
 };
-if (!cmd || cmd === "help" || cmd === "--help" || cmd === "-h") console.log(HELP);
-else if (!cmds[cmd]) fail(`unknown command "${cmd}"
+if (!cmd || cmd === "help" || cmd === "--help" || cmd === "-h") {
+  console.log(HELP);
+} else if (!cmds[cmd]) {
+  fail(`unknown command "${cmd}"
 
 ${HELP}`);
-else await cmds[cmd]();
+} else {
+  await cmds[cmd]();
+}

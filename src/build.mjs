@@ -6,6 +6,7 @@ import { load } from './load.mjs'
 import { validate } from './validate.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
+
 // Bundled: viewer.html sits next to design.mjs (skill/bin). From source: ../skill/bin.
 const VIEWER = [join(here, 'viewer.html'), join(here, '../skill/bin/viewer.html')].find(p => existsSync(p))
 
@@ -16,22 +17,46 @@ const LIVE_SCRIPT = "new EventSource('/__events').addEventListener('reload', () 
 // load + validate in one step: { design, errors, warnings, stats, loc }
 export function check(input) {
   const l = load(input)
-  if (!l.design) return { ...l, warnings: [], stats: null }
+
+  if (!l.design) {
+    return {
+      ...l,
+      warnings: [],
+      stats: null,
+    }
+  }
+
   const v = validate(l.design, l.loc)
-  return { ...l, errors: [...l.errors, ...v.errors], warnings: v.warnings, stats: v.stats }
+
+  return {
+    ...l,
+    errors: [...l.errors, ...v.errors],
+    warnings: v.warnings,
+    stats: v.stats,
+  }
 }
 
 export function renderHtml(design, { live = false } = {}) {
-  if (!VIEWER) throw new Error('viewer.html not found next to the CLI')
+  if (!VIEWER) {
+    throw new Error('viewer.html not found next to the CLI')
+  }
+
   const template = readFileSync(VIEWER, 'utf8')
-  for (const m of [DESIGN_MARKER, LIVE_MARKER])
-    if (!template.includes(m)) throw new Error(`viewer.html is missing ${m}`)
+
+  for (const m of [DESIGN_MARKER, LIVE_MARKER]) {
+    if (!template.includes(m)) {
+      throw new Error(`viewer.html is missing ${m}`)
+    }
+  }
+
   // Escape "</" so code snippets can never close the <script> tag.
   const json = JSON.stringify(design).replace(/<\//g, '<\\/')
+
   return template.replace(DESIGN_MARKER, () => json).replace(LIVE_MARKER, () => (live ? LIVE_SCRIPT : ''))
 }
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+
 export function errorHtml(errors, warnings, { live = false } = {}) {
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Design has problems</title><style>

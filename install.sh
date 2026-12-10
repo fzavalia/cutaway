@@ -19,61 +19,122 @@ REF=main
 ROOT="${CLAUDE_SKILLS_DIR:-$HOME/.claude/skills}"
 UNINSTALL=0
 
-say() { printf '%s\n' "$*"; }
-die() { printf 'fz-app-designer install: %s\n' "$*" >&2; exit 1; }
+say() {
+  printf '%s\n' "$*"
+}
+
+die() {
+  printf 'fz-app-designer install: %s\n' "$*" >&2
+  exit 1
+}
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    --project) ROOT="$PWD/.claude/skills" ;;
-    --dir) [ $# -ge 2 ] || die "--dir needs a path"; ROOT="$2"; shift ;;
-    --ref) [ $# -ge 2 ] || die "--ref needs a tag or branch"; REF="$2"; shift ;;
-    --uninstall) UNINSTALL=1 ;;
-    -h|--help) say "usage: install.sh [--project | --dir <skills-dir>] [--ref <tag|branch>] [--uninstall]"; exit 0 ;;
-    *) die "unknown option $1 (try --help)" ;;
+    --project)
+      ROOT="$PWD/.claude/skills"
+      ;;
+    --dir)
+      if [ $# -lt 2 ]; then
+        die "--dir needs a path"
+      fi
+
+      ROOT="$2"
+      shift
+      ;;
+    --ref)
+      if [ $# -lt 2 ]; then
+        die "--ref needs a tag or branch"
+      fi
+
+      REF="$2"
+      shift
+      ;;
+    --uninstall)
+      UNINSTALL=1
+      ;;
+    -h|--help)
+      say "usage: install.sh [--project | --dir <skills-dir>] [--ref <tag|branch>] [--uninstall]"
+      exit 0
+      ;;
+    *)
+      die "unknown option $1 (try --help)"
+      ;;
   esac
+
   shift
 done
 
 DEST="$ROOT/$NAME"
 
 if [ "$UNINSTALL" = 1 ]; then
-  [ -d "$DEST" ] || die "not installed at $DEST"
-  [ -f "$DEST/SKILL.md" ] || die "$DEST does not look like this skill; not removing it"
+  if [ ! -d "$DEST" ]; then
+    die "not installed at $DEST"
+  fi
+
+  if [ ! -f "$DEST/SKILL.md" ]; then
+    die "$DEST does not look like this skill; not removing it"
+  fi
+
   rm -rf "$DEST"
   say "✓ removed $DEST"
   exit 0
 fi
 
-command -v node >/dev/null 2>&1 || die "Node.js 20+ is required (https://nodejs.org)"
+if ! command -v node >/dev/null 2>&1; then
+  die "Node.js 20+ is required (https://nodejs.org)"
+fi
+
 NODE_MAJOR="$(node -p 'process.versions.node.split(".")[0]')"
-[ "$NODE_MAJOR" -ge 20 ] || die "Node.js 20+ is required (found $(node -v))"
+
+if ! [ "$NODE_MAJOR" -ge 20 ]; then
+  die "Node.js 20+ is required (found $(node -v))"
+fi
 
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
 if [ -n "${FZ_APP_DESIGNER_SRC:-}" ]; then
-  [ -f "$FZ_APP_DESIGNER_SRC/skill/SKILL.md" ] || die "$FZ_APP_DESIGNER_SRC has no skill/SKILL.md"
+  if [ ! -f "$FZ_APP_DESIGNER_SRC/skill/SKILL.md" ]; then
+    die "$FZ_APP_DESIGNER_SRC has no skill/SKILL.md"
+  fi
+
   cp -R "$FZ_APP_DESIGNER_SRC/skill" "$TMP/skill"
   FROM="$FZ_APP_DESIGNER_SRC"
 else
-  command -v curl >/dev/null 2>&1 || die "curl is required"
+  if ! command -v curl >/dev/null 2>&1; then
+    die "curl is required"
+  fi
+
   URL="${FZ_APP_DESIGNER_TARBALL:-https://codeload.github.com/$REPO/tar.gz/$REF}"
   mkdir "$TMP/src"
-  curl -fsSL "$URL" | tar -xz -C "$TMP/src" --strip-components=1 || die "could not download $URL"
-  [ -f "$TMP/src/skill/SKILL.md" ] || die "$URL has no skill/SKILL.md"
+
+  if ! curl -fsSL "$URL" | tar -xz -C "$TMP/src" --strip-components=1; then
+    die "could not download $URL"
+  fi
+
+  if [ ! -f "$TMP/src/skill/SKILL.md" ]; then
+    die "$URL has no skill/SKILL.md"
+  fi
+
   mv "$TMP/src/skill" "$TMP/skill"
   FROM="$URL"
 fi
 
 # The bundled CLI must run before we touch the existing install.
-node "$TMP/skill/bin/design.mjs" --help >/dev/null || die "the downloaded CLI does not run on $(node -v)"
+if ! node "$TMP/skill/bin/design.mjs" --help >/dev/null; then
+  die "the downloaded CLI does not run on $(node -v)"
+fi
 
 mkdir -p "$ROOT"
 NEW="$ROOT/.$NAME.new.$$"
 OLD="$ROOT/.$NAME.old.$$"
 rm -rf "$NEW"
 mv "$TMP/skill" "$NEW"
-if [ -e "$DEST" ]; then mv "$DEST" "$OLD"; fi
+
+if [ -e "$DEST" ]; then
+  mv "$DEST" "$OLD"
+fi
+
 mv "$NEW" "$DEST"
 rm -rf "$OLD"
 
