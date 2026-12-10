@@ -325,10 +325,10 @@ test('bundled CLI works from a copy with no node_modules', () => {
   const work = tmp()
   const run = (...a) =>
     execFileSync(process.execPath, [join(skill, 'bin/design.mjs'), ...a], { cwd: work, encoding: 'utf8' })
-  assert.match(run('init', '--title', 'Todo app'), /created design/)
+  assert.match(run('init', '--title', 'Todo app'), /created docs\/design/)
   assert.match(run('check'), /2 nodes, 1 relations, 0 journeys/)
-  assert.match(run('build'), /design\/dist\/index\.html/)
-  assert.ok(readFileSync(join(work, 'design/dist/index.html'), 'utf8').includes('"title":"Todo app"'))
+  assert.match(run('build'), /docs\/design\/dist\/index\.html/)
+  assert.ok(readFileSync(join(work, 'docs/design/dist/index.html'), 'utf8').includes('"title":"Todo app"'))
   assert.match(run('tree'), /app {2}\[system, planned\] Todo app {2}— nodes\/app\.yaml/)
   assert.match(run('show', 'app'), /in:\n {2}interacts ← user/)
   const bad = spawnSync(process.execPath, [join(skill, 'bin/design.mjs'), 'show', 'nope'], {
@@ -336,4 +336,13 @@ test('bundled CLI works from a copy with no node_modules', () => {
     encoding: 'utf8',
   })
   assert.equal(bad.status, 1)
+
+  const other = tmp()
+  const runIn = (...a) =>
+    spawnSync(process.execPath, [join(skill, 'bin/design.mjs'), ...a], { cwd: other, encoding: 'utf8' })
+  assert.match(runIn('init', 'design').stdout, /created design/)
+  const missing = runIn('check')
+  assert.equal(missing.status, 1)
+  assert.match(missing.stderr, /No design folder at docs\/design/)
+  assert.match(runIn('check', 'design').stdout, /2 nodes/)
 })

@@ -15,7 +15,8 @@ const HELP = `Usage: design.mjs <command> [design-dir] [options]
   tree  [dir] [--under id] [--depth n]   outline of the node tree with each node's file
   show  <id> [dir]                 one node (or journey): file, summary, relations, journeys
 
-[dir] defaults to ./design or . (whichever holds app.yaml).`
+[dir] defaults to docs/design.`
+const DEFAULT_DIR = 'docs/design'
 
 const argv = process.argv.slice(2)
 const cmd = argv.shift()
@@ -35,8 +36,8 @@ const fail = msg => {
 }
 const findDir = given => {
   if (given) return given
-  for (const d of ['design', '.']) if (existsSync(join(d, 'app.yaml'))) return d
-  fail('No design folder found (looked for design/ and ./ with an app.yaml). Pass the folder, or run "init".')
+  if (existsSync(join(DEFAULT_DIR, 'app.yaml'))) return DEFAULT_DIR
+  fail(`No design folder at ${DEFAULT_DIR} (no app.yaml). Pass the folder, or run "init".`)
 }
 const shown = p => relative(process.cwd(), p) || '.'
 const defaultOut = input => join(input, 'dist', 'index.html')
@@ -54,7 +55,7 @@ const loaded = input => {
 
 const cmds = {
   init() {
-    const dir = pos[0] ?? 'design'
+    const dir = pos[0] ?? DEFAULT_DIR
     if (existsSync(join(dir, 'app.yaml'))) fail(`${dir}/app.yaml already exists`)
     if (existsSync(dir) && readdirSync(dir).length) fail(`${dir} is not empty`)
     const title = typeof flags.title === 'string' ? flags.title : 'My app'

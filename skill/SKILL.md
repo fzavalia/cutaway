@@ -20,16 +20,16 @@ You are a design partner. The user describes an app; you write the design as a f
 | `design show <id> [dir]`                      | one node or journey: file, code files, relations in/out, journeys it is in         |
 | `design build [dir]`                          | write the self-contained `dir/dist/index.html` to share                            |
 
-`[dir]` defaults to `./design` or `.`, whichever holds `app.yaml`.
+`[dir]` defaults to `docs/design`.
 
 **Read `reference/SCHEMA.md` (next to this file) before your first edit in a session.** It has the file layout, every key, and examples.
 
 ## 1. Start
 
 1. Run `design tree`. If it finds a design, you are editing it (go to section 4), or planning its build if that is what the user asked for (section 6).
-2. Otherwise create one in `design`.
-   `design init <dir> --title "<App name>" --summary "<one line>"`
-3. Start the preview **in the background** (Bash with `run_in_background`): `design serve <dir>`. Give the user the printed URL once. If the port is taken it picks the next one.
+2. Otherwise create one in `docs/design`.
+   `design init --title "<App name>" --summary "<one line>"`
+3. Start the preview **in the background** (Bash with `run_in_background`): `design serve`. Give the user the printed URL once. If the port is taken it picks the next one.
 
 ## 2. First draft from a prompt
 

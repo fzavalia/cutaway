@@ -3,7 +3,7 @@
 A design is a folder. **Folders mirror the node tree**: node `wallet.gateway.rpcConnect` is the file `nodes/wallet/gateway/rpcConnect.yaml`. The viewer derives every zoom level from that nesting, so nothing is wired by hand.
 
 ```
-design/
+docs/design/
   app.yaml                              title, summary, order of top-level boxes
   nodes/
     user.yaml                           top-level node "user"

@@ -7960,7 +7960,8 @@ var HELP = `Usage: design.mjs <command> [design-dir] [options]
   tree  [dir] [--under id] [--depth n]   outline of the node tree with each node's file
   show  <id> [dir]                 one node (or journey): file, summary, relations, journeys
 
-[dir] defaults to ./design or . (whichever holds app.yaml).`;
+[dir] defaults to docs/design.`;
+var DEFAULT_DIR = "docs/design";
 var argv = process.argv.slice(2);
 var cmd = argv.shift();
 var flags = {};
@@ -7979,8 +7980,8 @@ var fail = (msg) => {
 };
 var findDir = (given) => {
   if (given) return given;
-  for (const d of ["design", "."]) if (existsSync3(join4(d, "app.yaml"))) return d;
-  fail('No design folder found (looked for design/ and ./ with an app.yaml). Pass the folder, or run "init".');
+  if (existsSync3(join4(DEFAULT_DIR, "app.yaml"))) return DEFAULT_DIR;
+  fail(`No design folder at ${DEFAULT_DIR} (no app.yaml). Pass the folder, or run "init".`);
 };
 var shown = (p) => relative3(process.cwd(), p) || ".";
 var defaultOut = (input) => join4(input, "dist", "index.html");
@@ -7997,7 +7998,7 @@ var loaded = (input) => {
 };
 var cmds = {
   init() {
-    const dir = pos[0] ?? "design";
+    const dir = pos[0] ?? DEFAULT_DIR;
     if (existsSync3(join4(dir, "app.yaml"))) fail(`${dir}/app.yaml already exists`);
     if (existsSync3(dir) && readdirSync2(dir).length) fail(`${dir} is not empty`);
     const title = typeof flags.title === "string" ? flags.title : "My app";

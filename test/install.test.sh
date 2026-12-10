@@ -18,7 +18,7 @@ pass "local install puts SKILL.md, reference and bin in ~/.claude/skills/fz-app-
 W="$T/work"; mkdir -p "$W"; cd "$W"
 node "$S/bin/design.mjs" init --title "Todo app" >/dev/null
 node "$S/bin/design.mjs" check | grep -q "2 nodes" || fail "check"
-node "$S/bin/design.mjs" build >/dev/null && [ -f design/dist/index.html ] || fail "build"
+node "$S/bin/design.mjs" build >/dev/null && [ -f docs/design/dist/index.html ] || fail "build"
 node "$S/bin/design.mjs" tree | grep -q "nodes/app.yaml" || fail "tree"
 node "$S/bin/design.mjs" show user | grep -q "interacts → app" || fail "show"
 pass "installed CLI: init, check, build, tree, show"
