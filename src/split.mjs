@@ -61,11 +61,11 @@ export function writeSharded(design, outDir) {
     })
   }
 
+  const tops = (design.nodes ?? []).map(n => n.id)
   const app = {
     title: design.title,
     summary: design.summary,
   }
-  const tops = (design.nodes ?? []).map(n => n.id)
 
   if (design.ordered || differs(tops)) {
     app.order = tops

@@ -91,6 +91,7 @@ if ! [ "$NODE_MAJOR" -ge 20 ]; then
 fi
 
 TMP="$(mktemp -d)"
+
 trap 'rm -rf "$TMP"' EXIT
 
 if [ -n "${FZ_APP_DESIGNER_SRC:-}" ]; then
@@ -106,6 +107,7 @@ else
   fi
 
   URL="${FZ_APP_DESIGNER_TARBALL:-https://codeload.github.com/$REPO/tar.gz/$REF}"
+
   mkdir "$TMP/src"
 
   if ! curl -fsSL "$URL" | tar -xz -C "$TMP/src" --strip-components=1; then
@@ -128,6 +130,7 @@ fi
 mkdir -p "$ROOT"
 NEW="$ROOT/.$NAME.new.$$"
 OLD="$ROOT/.$NAME.old.$$"
+
 rm -rf "$NEW"
 mv "$TMP/skill" "$NEW"
 
@@ -139,6 +142,7 @@ mv "$NEW" "$DEST"
 rm -rf "$OLD"
 
 VERSION="$(cat "$DEST/VERSION" 2>/dev/null || echo '?')"
+
 say "✓ $NAME $VERSION installed to $DEST"
 say "  from $FROM"
 say ""

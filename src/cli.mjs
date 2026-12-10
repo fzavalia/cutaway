@@ -6,6 +6,7 @@ import { load } from './load.mjs'
 import { writeSharded } from './split.mjs'
 import { serve } from './serve.mjs'
 
+const DEFAULT_DIR = 'docs/design'
 const HELP = `Usage: design.mjs <command> [design-dir] [options]
 
   init  [dir] --title "My app"     create a design folder that passes validation
@@ -16,7 +17,6 @@ const HELP = `Usage: design.mjs <command> [design-dir] [options]
   show  <id> [dir]                 one node (or journey): file, summary, relations, journeys
 
 [dir] defaults to docs/design.`
-const DEFAULT_DIR = 'docs/design'
 
 const argv = process.argv.slice(2)
 const cmd = argv.shift()
@@ -30,6 +30,7 @@ for (let i = 0; i < argv.length; i++) {
     flags.out = argv[++i]
   } else if (a.startsWith('--')) {
     const [k, v] = a.slice(2).split('=')
+
     flags[k] = v ?? (argv[i + 1] && !argv[i + 1].startsWith('-') ? argv[++i] : true)
   } else {
     pos.push(a)
@@ -68,6 +69,7 @@ const report = (r, input) => {
 
 const loaded = input => {
   const r = check(input)
+
   report(r, input)
 
   return r
@@ -91,6 +93,7 @@ const cmds = {
       {
         title,
         summary: typeof flags.summary === 'string' ? flags.summary : 'One line about what the app does',
+        journeys: [],
         nodes: [
           {
             id: 'user',
@@ -114,7 +117,6 @@ const cmds = {
             label: 'uses',
           },
         ],
-        journeys: [],
       },
       dir,
     )
@@ -122,6 +124,7 @@ const cmds = {
     mkdirSync(join(dir, 'journeys'), { recursive: true })
 
     const r = check(dir)
+
     report(r, dir)
     console.log(`✓ created ${dir}/ (${files.filter(f => !f.startsWith('.')).join(', ')})`)
   },

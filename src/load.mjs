@@ -9,6 +9,11 @@ import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs'
 import { join, relative, basename, resolve } from 'node:path'
 import { parse } from 'yaml'
 
+const REL_KEYS = ['to', 'kind', 'label']
+const STEP_KEYS = ['from', 'to', 'label', 'back']
+const JOURNEY_KEYS = ['id', 'title', 'actor', 'steps']
+const APP_KEYS = ['title', 'summary', 'order', 'journeyOrder']
+const SNIPPET_RE = /^(.+)\.snippet\.([A-Za-z0-9+-]+)$/
 const NODE_KEYS = [
   'id',
   'kind',
@@ -22,11 +27,6 @@ const NODE_KEYS = [
   'relations',
   'code',
 ]
-const REL_KEYS = ['to', 'kind', 'label']
-const STEP_KEYS = ['from', 'to', 'label', 'back']
-const JOURNEY_KEYS = ['id', 'title', 'actor', 'steps']
-const APP_KEYS = ['title', 'summary', 'order', 'journeyOrder']
-const SNIPPET_RE = /^(.+)\.snippet\.([A-Za-z0-9+-]+)$/
 
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v)
 
@@ -272,15 +272,16 @@ function loadDir(root) {
 
   if (!existsSync(appPath)) {
     return {
+      design: null,
+      loc: ctx.loc,
       errors: [
         `${relative(process.cwd(), root) || '.'}: no app.yaml (is this a design folder? run "init" to create one)`,
       ],
-      design: null,
-      loc: ctx.loc,
     }
   }
 
   const app = ctx.readYaml(appPath) ?? {}
+
   ctx.unknownKeys(app, APP_KEYS, 'app.yaml', '')
   ctx.loc.app = 'app.yaml'
 
@@ -358,6 +359,7 @@ function loadDir(root) {
 
         if (snippets.length) {
           const s = snippets[0]
+
           code.snippet = {
             lang: s.match(SNIPPET_RE)[2],
             source: readText(join(dir, s)),
@@ -435,6 +437,7 @@ function loadDir(root) {
     }
 
     const id = f.slice(0, -5)
+
     ctx.loc.journeys.set(id, file)
     journeys.push(journey(raw, id, file, '', ctx))
   }

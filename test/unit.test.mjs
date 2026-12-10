@@ -239,6 +239,7 @@ test('order pins the layout: ordered flag on the node and the design', () => {
 
   // a pinned order survives a round trip even when it is alphabetical
   const out = join(tmp(), 'design')
+
   writeSharded(d, out)
 
   assert.equal(load(out).design.ordered, true)
@@ -348,6 +349,7 @@ test('serve: page has the live hook, edits push a reload, errors show as a page'
 
       while (Date.now() < until) {
         const { value } = await Promise.race([reader.read(), new Promise(r => setTimeout(() => r({}), 5000))])
+
         buf += value ? new TextDecoder().decode(value) : ''
 
         if (buf.includes(want)) {
@@ -420,6 +422,7 @@ test('serve: a rebuild that throws shows an error page instead of ending the ser
 // ── bundled CLI ────────────────────────────────────────────────────────────
 test('skill/bin/design.mjs is up to date with src/', async () => {
   const out = join(tmp(), 'design.mjs')
+
   await bundle(out)
 
   assert.equal(
@@ -431,6 +434,7 @@ test('skill/bin/design.mjs is up to date with src/', async () => {
 
 test('bundled CLI works from a copy with no node_modules', () => {
   const skill = join(tmp(), 'skill')
+
   cpSync(join(repo, 'skill'), skill, { recursive: true })
 
   const work = tmp()

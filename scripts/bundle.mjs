@@ -23,6 +23,7 @@ export const bundle = outfile =>
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const out = process.argv[2] ?? join(repo, 'skill/bin/design.mjs')
+
   await bundle(out)
   console.log(`✓ bundled → ${out}`)
 }

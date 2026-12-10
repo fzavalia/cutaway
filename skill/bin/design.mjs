@@ -7377,6 +7377,11 @@ import { fileURLToPath } from "node:url";
 var import_yaml = __toESM(require_dist(), 1);
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { join, relative, basename, resolve } from "node:path";
+var REL_KEYS = ["to", "kind", "label"];
+var STEP_KEYS = ["from", "to", "label", "back"];
+var JOURNEY_KEYS = ["id", "title", "actor", "steps"];
+var APP_KEYS = ["title", "summary", "order", "journeyOrder"];
+var SNIPPET_RE = /^(.+)\.snippet\.([A-Za-z0-9+-]+)$/;
 var NODE_KEYS = [
   "id",
   "kind",
@@ -7390,11 +7395,6 @@ var NODE_KEYS = [
   "relations",
   "code"
 ];
-var REL_KEYS = ["to", "kind", "label"];
-var STEP_KEYS = ["from", "to", "label", "back"];
-var JOURNEY_KEYS = ["id", "title", "actor", "steps"];
-var APP_KEYS = ["title", "summary", "order", "journeyOrder"];
-var SNIPPET_RE = /^(.+)\.snippet\.([A-Za-z0-9+-]+)$/;
 var isObj = (v) => v && typeof v === "object" && !Array.isArray(v);
 var isDir = (p) => {
   try {
@@ -7583,11 +7583,11 @@ function loadDir(root) {
   const appPath = join(root, "app.yaml");
   if (!existsSync(appPath)) {
     return {
+      design: null,
+      loc: ctx.loc,
       errors: [
         `${relative(process.cwd(), root) || "."}: no app.yaml (is this a design folder? run "init" to create one)`
-      ],
-      design: null,
-      loc: ctx.loc
+      ]
     };
   }
   const app = ctx.readYaml(appPath) ?? {};
@@ -7719,6 +7719,10 @@ function loadDir(root) {
 }
 
 // src/validate.mjs
+var REL_KINDS = ["calls", "reads", "writes", "emits", "triggers", "uses", "interacts"];
+var NEEDS_CODE = ["endpoint", "workflow", "ui", "template"];
+var MAX_CHILDREN = 12;
+var MAX_STEPS = 9;
 var KINDS = [
   "actor",
   "system",
@@ -7733,10 +7737,6 @@ var KINDS = [
   "template",
   "external"
 ];
-var REL_KINDS = ["calls", "reads", "writes", "emits", "triggers", "uses", "interacts"];
-var NEEDS_CODE = ["endpoint", "workflow", "ui", "template"];
-var MAX_CHILDREN = 12;
-var MAX_STEPS = 9;
 var isObj2 = (v) => v && typeof v === "object" && !Array.isArray(v);
 function validate(design, loc) {
   const errors = [];
@@ -8024,11 +8024,11 @@ function writeSharded(design, outDir) {
       ...r.label !== void 0 && { label: r.label }
     });
   }
+  const tops = (design.nodes ?? []).map((n) => n.id);
   const app = {
     title: design.title,
     summary: design.summary
   };
-  const tops = (design.nodes ?? []).map((n) => n.id);
   if (design.ordered || differs(tops)) {
     app.order = tops;
   }
@@ -8173,6 +8173,7 @@ function serve(input, { port = 4173, host = "127.0.0.1", out, log = console.log 
 }
 
 // src/cli.mjs
+var DEFAULT_DIR = "docs/design";
 var HELP = `Usage: design.mjs <command> [design-dir] [options]
 
   init  [dir] --title "My app"     create a design folder that passes validation
@@ -8183,7 +8184,6 @@ var HELP = `Usage: design.mjs <command> [design-dir] [options]
   show  <id> [dir]                 one node (or journey): file, summary, relations, journeys
 
 [dir] defaults to docs/design.`;
-var DEFAULT_DIR = "docs/design";
 var argv = process.argv.slice(2);
 var cmd = argv.shift();
 var flags = {};
@@ -8242,6 +8242,7 @@ var cmds = {
       {
         title,
         summary: typeof flags.summary === "string" ? flags.summary : "One line about what the app does",
+        journeys: [],
         nodes: [
           {
             id: "user",
@@ -8264,8 +8265,7 @@ var cmds = {
             kind: "interacts",
             label: "uses"
           }
-        ],
-        journeys: []
+        ]
       },
       dir
     );

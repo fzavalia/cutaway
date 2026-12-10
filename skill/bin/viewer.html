@@ -1577,6 +1577,7 @@
           st.journey = null
 
           const id = h.replace(/-/g, '.')
+
           st.focus = N.has(id) ? id : null
         }
 
@@ -1765,6 +1766,7 @@
               byPair.get(key).flow = false
             } else {
               const x = { a, b, flow: typeof a === 'number' && typeof b === 'number' }
+
               byPair.set(key, x)
               E.push(x)
             }
@@ -1854,6 +1856,7 @@
 
           const slotsOf = nodes => {
             const at = new Array(n)
+
             nodes.forEach((node, slot) => (at[node] = slot))
 
             return at
@@ -1870,6 +1873,7 @@
 
             for (let i = a.length - 1; i > 0; i--) {
               const j = Math.floor(rnd() * (i + 1))
+
               ;[a[i], a[j]] = [a[j], a[i]]
             }
 
@@ -1929,6 +1933,7 @@
           }
 
           const out = new Array(n)
+
           best.at.forEach((slot, node) => (out[slot] = ids[node]))
 
           return {
@@ -1943,12 +1948,12 @@
         const ARRANGED = new Map()
 
         const layout = (m, W, H) => {
+          const framed = !!m.F
           const narrow = W < 640,
             P = narrow ? 16 : 32,
             pos = new Map()
           const sw = Math.round(Math.min(220, Math.max(150, W * 0.16))),
             gapX = narrow ? 0 : 96
-          const framed = !!m.F
           const head = framed ? 46 : 0,
             pad = framed ? 24 : 0
 
@@ -2111,6 +2116,7 @@
             }
 
             const a = ARRANGED.get(key)
+
             g = geom(a.c)
             order = a.ids
           }
@@ -2289,10 +2295,10 @@
             .join(', ')
         }
 
-        const labelHtml = (e, txt, xy, cls) =>
-          `<span class="elabel${cls}" data-a="${esc(e.a)}" data-b="${esc(e.b)}" style="left:${xy[0]}px;top:${xy[1]}px" title="${esc(e.rels.map(r => `${r.kind}: ${r.label || ''}`).join('\n'))}">${esc(txt)}</span>`
         const short = (s, max) => (s.length > max ? s.slice(0, max - 1) + '…' : s)
         const STYLE = { reads: 'dash', writes: '', emits: 'dot', triggers: 'dot', uses: 'dash' }
+        const labelHtml = (e, txt, xy, cls) =>
+          `<span class="elabel${cls}" data-a="${esc(e.a)}" data-b="${esc(e.b)}" style="left:${xy[0]}px;top:${xy[1]}px" title="${esc(e.rels.map(r => `${r.kind}: ${r.label || ''}`).join('\n'))}">${esc(txt)}</span>`
 
         const boxHtml = (id, p) => {
           const n = N.get(id),
@@ -2312,9 +2318,9 @@
         }
 
         const renderGraph = (F, el) => {
+          const m = sceneModel(F)
           const W = stage.clientWidth,
             H = stage.clientHeight
-          const m = sceneModel(F)
 
           // fit: lay the level out for a bigger window drawn smaller, and keep the first scale at which it
           // fits whole; a level too big even at FIT_MIN scrolls down. A phone only fits sideways (it stacks)
@@ -2379,6 +2385,7 @@
           // the journey's active wire goes first, so its label gets the best spot
           if (hot && hot.a && hot.b && hot.a !== hot.b && L.pos.get(hot.a) && L.pos.get(hot.b)) {
             const w = wire(L.pos.get(hot.a), L.pos.get(hot.b), 0)
+
             hotSvg = `<path class="hot" d="${w.d}" marker-end="url(#ahh)"></path><circle class="hot" cx="${w.ax}" cy="${w.ay}" r="4"/>`
             const txt = short(step.label || '', 60)
             const size = [Math.min(260, txt.length * 6.7 + 20), txt.length > 34 ? 44 : 26]
@@ -2400,6 +2407,7 @@
             const isHot = hot && ((e.a === hot.a && e.b === hot.b) || (e.a === hot.b && e.b === hot.a))
             const w = wire(A, B, seen.has(e.b + '>' + e.a) ? 14 : 0)
             const cls = e.rels.length === 1 ? STYLE[e.rels[0].kind] || '' : ''
+
             svg += `<g class="${hot ? 'dim' : ''}" data-a="${esc(e.a)}" data-b="${esc(e.b)}"><path class="${cls}" d="${w.d}" marker-end="url(#ah)"><title>${esc(e.rels.map(r => `${r.kind}: ${r.label || ''}`).join('\n'))}</title></path><circle cx="${w.ax}" cy="${w.ay}" r="3.5"/></g>`
             const txt = short(edgeLabel(e), 34)
 
@@ -2418,14 +2426,14 @@
             }
           }
 
+          const fn = F && N.get(F)
+          const boxes = [...L.pos].map(([id, p]) => boxHtml(id, p)).join('')
           const defs = `<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1,1L9,5L1,9" fill="none" stroke="#8b827e" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>
     <marker id="ahl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1,1L9,5L1,9" fill="none" stroke="#1d1b1b" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>
     <marker id="ahh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1,1L9,5L1,9" fill="none" stroke="#1d1b1b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>`
-          const fn = F && N.get(F)
           const frame = L.frame
             ? `<div class="frame" style="left:${L.frame.x}px;top:${L.frame.y}px;width:${L.frame.w}px;height:${L.frame.h}px"><div class="fh k-${esc(fn.kind)}"><i class="dot"></i><b>${esc(fn.title)}</b><span class="chip">${kindName(fn)}</span>${fn.tech ? `<span class="tech">${esc(fn.tech)}</span>` : ''}</div></div>`
             : ''
-          const boxes = [...L.pos].map(([id, p]) => boxHtml(id, p)).join('')
 
           el.innerHTML = `<div class="canvas" style="width:${L.W}px;height:${L.H}px;zoom:${z}">${frame}<svg class="wires" width="${L.W}" height="${L.H}">${defs}${svg}${hotSvg}</svg><div class="elabels">${labels.join('')}</div><div class="elabels pop"></div>${boxes}</div>`
           el._quiet = quiet && { wires, rects, taken }
@@ -2439,6 +2447,7 @@
 
           if (tgt) {
             const p = L.pos.get(hot.b)
+
             el.scrollTop = Math.max(0, (p.y + p.h / 2) * z - el.clientHeight / 2)
             el.scrollLeft = Math.max(0, (p.x + p.w / 2) * z - el.clientWidth / 2)
           }
@@ -2554,6 +2563,7 @@
               .join('')
           }
 
+          const inJ = []
           const outs = group(
               RELS.filter(r => r.from === id),
               'to',
@@ -2564,7 +2574,6 @@
               'from',
               IN,
             )
-          const inJ = []
 
           for (const j of JOURNEYS) {
             j.steps.forEach((s, i) => {
@@ -2577,11 +2586,11 @@
             })
           }
 
+          const c = n.code || {}
+          const has = { pseudo: !!c.pseudo, snippet: !!(c.snippet && c.snippet.source) }
           const journeys = inJ.length
             ? `<h3>In journeys</h3><ul class="rels">${inJ.map(({ j, i }) => `<li><button class="rel" data-journey="${esc(j.id)}" data-step="${i}">${ic('route')}<b>${esc(j.title)} · step ${i + 1}</b>${j.steps[i].label ? `<small>${esc(j.steps[i].label)}</small>` : ''}</button></li>`).join('')}</ul>`
             : ''
-          const c = n.code || {}
-          const has = { pseudo: !!c.pseudo, snippet: !!(c.snippet && c.snippet.source) }
 
           if (!has[st.tab]) {
             st.tab = has.pseudo ? 'pseudo' : 'snippet'
@@ -2606,6 +2615,7 @@
 
         const render = el => {
           const leaf = st.focus && isLeaf(st.focus)
+
           el.className = 'scene' + (leaf ? ' leaf' : '') + (st.journey ? ' jbar' : '')
 
           if (leaf) {
@@ -2674,10 +2684,12 @@
           }
 
           const next = document.createElement('div')
+
           stage.appendChild(next)
           render(next)
 
           const old = current
+
           current = next
           paintChrome()
 
@@ -2737,6 +2749,7 @@
 
         const go = focus => {
           const prev = st.focus
+
           st.focus = focus
 
           const h = hashFor()
@@ -2886,10 +2899,10 @@
         }
 
         const paintChrome = () => {
+          const path = st.focus ? chain(st.focus) : []
           const had = document.activeElement,
             sel = focusSel(had),
             inCrumbs = !!(sel && had.closest('#crumbs'))
-          const path = st.focus ? chain(st.focus) : []
 
           crumbs.innerHTML = [`<button data-go=""${path.length ? '' : ' aria-current="page"'}>Overview</button>`]
             .concat(
@@ -2905,6 +2918,7 @@
           })
 
           const fn = st.focus && N.get(st.focus)
+
           $('ptitle').innerHTML = fn
             ? `<span>${esc(fn.title)}</span><span class="chip k-${esc(fn.kind)}"><i class="dot"></i>${kindName(fn)}</span>`
             : `<span>${esc(D.title || 'Architecture')}</span><span class="chip">Overview</span>`
@@ -2926,11 +2940,13 @@
 
           // floating controls
           const j = st.journey
+
           $('stepbar').hidden = !j
           $('hint').hidden = !!j || !!(st.focus && isLeaf(st.focus))
 
           if (j) {
             const s = j.steps[st.step]
+
             $('jpos').innerHTML =
               `<b>Step ${st.step + 1} of ${j.steps.length}</b><span>${esc(s.label || N.get(receiver(s)).title)}</span>`
             $('prev').disabled = st.step === 0
@@ -3250,6 +3266,7 @@
 
         addEventListener('hashchange', () => {
           const prev = st.focus
+
           readHash()
           show(prev)
         })

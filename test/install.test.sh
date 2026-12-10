@@ -4,6 +4,7 @@ set -euo pipefail
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 T="$(mktemp -d)"
+
 trap 'rm -rf "$T"' EXIT
 
 pass() {
@@ -29,6 +30,7 @@ pass "local install puts SKILL.md, reference and bin in ~/.claude/skills/fz-app-
 
 # 2. The installed CLI runs with no node_modules anywhere above it
 W="$T/work"
+
 mkdir -p "$W"
 cd "$W"
 node "$S/bin/design.mjs" init --title "Todo app" >/dev/null
