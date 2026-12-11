@@ -3,8 +3,7 @@
 //   design: the normalized object the validator and the viewer use
 //           { title, summary, ordered?, nodes: [tree], relations: [{from,to,kind,label}], journeys: [...] }
 //           (ordered: true on the design or a node when its `order` pins the children's layout)
-//   loc:    where each thing was written, so errors can name the file
-//           { nodes: Map(fullId → file), relations: [{ file, where }], journeys: Map(id → file), app: file }
+//   loc:    file locations for nodes, pseudocode sidecars, relations, journeys, and app.yaml
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs'
 import { join, relative, basename, resolve } from 'node:path'
 import { parse } from 'yaml'
@@ -13,7 +12,7 @@ const REL_KEYS = ['to', 'kind', 'label']
 const STEP_KEYS = ['from', 'to', 'label', 'back']
 const JOURNEY_KEYS = ['id', 'title', 'actor', 'steps']
 const APP_KEYS = ['title', 'summary', 'order', 'journeyOrder']
-const SNIPPET_RE = /^(.+)\.snippet\.([A-Za-z0-9+-]+)$/
+
 const NODE_KEYS = [
   'id',
   'kind',
@@ -64,7 +63,13 @@ export function load(input) {
 // ── shared: node objects → normalized tree + relations ────────────────────
 function makeCtx(root) {
   const errors = []
-  const loc = { nodes: new Map(), relations: [], journeys: new Map(), app: null }
+  const loc = {
+    nodes: new Map(),
+    pseudocode: new Map(),
+    relations: [],
+    journeys: new Map(),
+    app: null,
+  }
   const relations = []
   const rel = p => relative(root, p) || basename(p)
 
@@ -331,46 +336,18 @@ function loadDir(root) {
       }
 
       const fullId = parent ? `${parent}.${id}` : id
-      // code sidecars: <id>.pseudo, <id>.snippet.<lang>. Only files count: a folder with such a name
-      // is reported below as a folder with no matching yaml.
       const pseudoF = `${id}.pseudo`
-      const hasPseudo = entries.includes(pseudoF) && isFile(join(dir, pseudoF))
-      const snippets = entries.filter(e => {
-        const m = e.match(SNIPPET_RE)
 
-        return m && m[1] === id && isFile(join(dir, e))
-      })
-
-      if (hasPseudo || snippets.length) {
+      if (entries.includes(pseudoF) && isFile(join(dir, pseudoF))) {
         if (raw.code !== undefined) {
-          ctx.errors.push(`${file}: has inline "code" and sidecar files; keep code in the sidecars only`)
+          ctx.errors.push(`${file}: has inline "code" and a pseudocode sidecar; keep pseudocode in the sidecar only`)
         }
 
-        const code = {}
+        const pseudoPath = join(dir, pseudoF)
 
-        if (hasPseudo) {
-          code.pseudo = readText(join(dir, pseudoF))
-          used.add(pseudoF)
-        }
-
-        if (snippets.length > 1) {
-          ctx.errors.push(`${file}: more than one snippet sidecar (${snippets.join(', ')}); keep one`)
-        }
-
-        if (snippets.length) {
-          const s = snippets[0]
-
-          code.snippet = {
-            lang: s.match(SNIPPET_RE)[2],
-            source: readText(join(dir, s)),
-          }
-
-          for (const x of snippets) {
-            used.add(x)
-          }
-        }
-
-        n.out.code = code
+        n.out.code = { pseudo: readText(pseudoPath) }
+        ctx.loc.pseudocode.set(fullId, ctx.rel(pseudoPath))
+        used.add(pseudoF)
       }
 
       // folder children
@@ -397,12 +374,12 @@ function loadDir(root) {
           `${ctx.rel(p)}/: folder has no matching ${e}.yaml next to it (a folder holds the children of the node with the same name)`,
         )
       } else {
-        const m = e.match(SNIPPET_RE) || e.match(/^(.+)\.pseudo$/)
+        const m = e.match(/^(.+)\.pseudo$/)
 
         ctx.errors.push(
           m && !ids.has(m[1])
             ? `${ctx.rel(p)}: code sidecar with no ${m[1]}.yaml next to it`
-            : `${ctx.rel(p)}: unexpected file (node folders hold only <id>.yaml, <id>.pseudo, <id>.snippet.<lang> and <id>/ folders)`,
+            : `${ctx.rel(p)}: unexpected file (node folders hold only <id>.yaml, <id>.pseudo and <id>/ folders)`,
         )
       }
     }

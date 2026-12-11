@@ -48,10 +48,6 @@ const fixture = () => {
               summary: 'Creates an order',
               code: {
                 pseudo: 'insert order\n',
-                snippet: {
-                  lang: 'ts',
-                  source: 'export {}\n',
-                },
               },
             },
             {
@@ -202,7 +198,7 @@ test('inline code plus a sidecar', () => {
   const dir = fixture()
 
   edit(dir, 'nodes/api/createOrder.yaml', s => s + 'code:\n  pseudo: x\n')
-  has(errorsOf(dir), 'nodes/api/createOrder.yaml', 'inline "code" and sidecar')
+  has(errorsOf(dir), 'nodes/api/createOrder.yaml', 'inline "code" and a pseudocode sidecar')
 })
 
 test('relation to an unknown node names the from-file', () => {
@@ -306,13 +302,11 @@ test('a folder named like a code sidecar is reported, not read', () => {
   const dir = fixture()
 
   mkdirSync(join(dir, 'nodes/user.pseudo'))
-  mkdirSync(join(dir, 'nodes/api/createOrder.snippet.go'))
 
   const errors = errorsOf(dir)
 
   has(errors, 'nodes/user.pseudo/', 'folder has no matching user.pseudo.yaml')
-  has(errors, 'nodes/api/createOrder.snippet.go/', 'folder has no matching')
-  assert.equal(errors.length, 2, errors.join('\n'))
+  assert.equal(errors.length, 1, errors.join('\n'))
 })
 
 test('writeSharded refuses ids that would write outside its folder', () => {
@@ -420,6 +414,40 @@ test('serve: a rebuild that throws shows an error page instead of ending the ser
 })
 
 // ── bundled CLI ────────────────────────────────────────────────────────────
+test('show distinguishes pseudocode sidecars from inline pseudocode', () => {
+  const dir = fixture()
+  const endpoint = 'nodes/api/createOrder'
+  const show = id =>
+    execFileSync(process.execPath, [join(repo, 'skill/bin/design.mjs'), 'show', id, dir], {
+      encoding: 'utf8',
+    })
+
+  writeFileSync(join(dir, `${endpoint}.snippet.js`), 'export {}\n')
+  edit(
+    dir,
+    `${endpoint}.yaml`,
+    s =>
+      s +
+      'children:\n' +
+      '  - id: validate\n' +
+      '    kind: workflow\n' +
+      '    title: Validate\n' +
+      '    summary: Checks the order\n' +
+      '    code: { pseudo: check order }\n' +
+      '    relations: [{ to: api.db.orders, kind: reads }]\n',
+  )
+
+  has(errorsOf(dir), `${endpoint}.snippet.js`, 'unexpected file')
+  assert.match(show('api.createOrder'), /^code: nodes\/api\/createOrder\.pseudo$/m)
+  assert.match(show('api.createOrder.validate'), /^code: inline$/m)
+
+  rmSync(join(dir, `${endpoint}.snippet.js`))
+  assert.deepEqual(errorsOf(dir), [])
+
+  edit(dir, `${endpoint}.yaml`, s => s.replace('pseudo: check order', 'pseudo: check order, snippet: {}'))
+  has(errorsOf(dir), `${endpoint}.yaml`, 'code has unknown key "snippet"')
+})
+
 test('skill/bin/design.mjs is up to date with src/', async () => {
   const out = join(tmp(), 'design.mjs')
 

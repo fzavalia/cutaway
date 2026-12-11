@@ -1,6 +1,6 @@
 # fz-app-designer
 
-A Claude skill that designs an app with you in conversation and drafts it as a **zoomable design**. You start at one overview, click a system to see its components, click again for endpoints, screens and tables, and at the bottom you see the pseudocode and the code snippet that would be applied. Guided journeys step through a flow and zoom to each step.
+A Claude skill that designs an app with you in conversation and drafts it as a **zoomable design**. You start at one overview, click a system to see its components, click again for endpoints, screens and tables, and at the bottom you see the pseudocode. Guided journeys step through a flow and zoom to each step.
 
 The design is a folder of small YAML files that mirrors the node tree, so agents edit one small file at a time, even on big projects. A live preview reloads on every change.
 
@@ -27,8 +27,6 @@ In Claude Code, in any project folder:
 
 Claude asks two or three questions and runs `init`. It starts the live preview and gives you its URL. It then drafts the overview and a key journey, and goes down one level at a time. Ask for changes in plain words, such as "add a refunds endpoint", "split the API into two services" or "show me the checkout journey". The preview follows each change.
 
-When the design is ready, ask "plan the build". Claude writes `docs/design/PLAN.md`: one milestone per journey, with tasks ordered by the design's relations. Each task points at the node it builds and says how to check it's done. Claude then builds one milestone at a time on request, removing `planned` from each node as it is built.
-
 In the viewer:
 
 - click a card to zoom in; use the back button, the breadcrumbs or `Esc` to zoom out;
@@ -45,12 +43,13 @@ docs/design/
   nodes/shop.yaml               node "shop"
   nodes/shop/api.yaml           node "shop.api" (nesting = zoom levels)
   nodes/shop/api/createOrder.yaml
-  nodes/shop/api/createOrder.pseudo        Pseudocode tab
-  nodes/shop/api/createOrder.snippet.ts    Snippet tab
+  nodes/shop/api/createOrder.pseudo        Pseudocode
   journeys/checkout.yaml
 ```
 
 Full format: [`skill/reference/SCHEMA.md`](skill/reference/SCHEMA.md).
+
+If you are upgrading an existing design, move any `<id>.snippet.<lang>` files outside the design folder and remove any inline `code.snippet` fields. For nodes that still need pseudocode, write it in `<id>.pseudo` next to the node YAML or in `code.pseudo` for an inline child. Run `design check` afterward.
 
 ## CLI
 

@@ -18,8 +18,6 @@ const KINDS = [
   'external',
 ]
 
-const isObj = v => v && typeof v === 'object' && !Array.isArray(v)
-
 export function validate(design, loc) {
   const errors = []
   const warnings = []
@@ -94,32 +92,17 @@ export function validate(design, loc) {
       }
 
       if (n.code !== undefined) {
-        if (typeof n.code !== 'object' || n.code === null) {
-          errors.push(at(f, `${fullId}: code must be a mapping with pseudo and/or snippet`))
+        if (typeof n.code !== 'object' || n.code === null || Array.isArray(n.code)) {
+          errors.push(at(f, `${fullId}: code must be a mapping with a pseudo field`))
         } else {
           for (const k of Object.keys(n.code)) {
-            if (!['pseudo', 'snippet'].includes(k)) {
+            if (k !== 'pseudo') {
               errors.push(at(f, `${fullId}: code has unknown key "${k}"`))
             }
           }
 
           if (n.code.pseudo !== undefined && typeof n.code.pseudo !== 'string') {
             errors.push(at(f, `${fullId}: code.pseudo must be text`))
-          }
-
-          const sn = n.code.snippet
-
-          if (sn !== undefined) {
-            if (!isObj(sn) || typeof sn.lang !== 'string' || typeof sn.source !== 'string' || !sn.source) {
-              errors.push(at(f, `${fullId}: code.snippet needs lang + source (both text)`))
-            } else if (!/^[A-Za-z0-9+-]+$/.test(sn.lang)) {
-              errors.push(
-                at(
-                  f,
-                  `${fullId}: code.snippet lang "${sn.lang}" may only use letters, digits, + and - (it becomes the file extension)`,
-                ),
-              )
-            }
           }
         }
       }

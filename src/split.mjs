@@ -107,10 +107,6 @@ export function writeSharded(design, outDir) {
       write(base + '.pseudo', n.code.pseudo)
     }
 
-    if (n.code?.snippet) {
-      write(`${base}.snippet.${n.code.snippet.lang}`, n.code.snippet.source)
-    }
-
     for (const c of n.children ?? []) {
       node(c, path)
     }

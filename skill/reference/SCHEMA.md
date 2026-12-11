@@ -12,8 +12,7 @@ docs/design/
       api.yaml                          node shop.api
       api/
         createOrder.yaml                node shop.api.createOrder
-        createOrder.pseudo              its Pseudocode tab
-        createOrder.snippet.ts          its Snippet tab (language = extension)
+        createOrder.pseudo              its pseudocode
       db.yaml                           node shop.db (tables inline, see below)
   journeys/
     checkout.yaml                       journey "checkout"
@@ -80,14 +79,13 @@ Actors sit on the left of the overview, externals on the right, everything else 
 
 Draw relations between the **most specific** nodes. The viewer rolls them up per zoom level: two `calls` from endpoints of `shop.api` into `stripe` show as "calls ×2" between `shop` and `stripe` on the overview.
 
-## Code sidecars
+## Pseudocode
 
 Next to `<id>.yaml`:
 
-- `<id>.pseudo`: plain-text pseudocode, the first tab.
-- `<id>.snippet.<lang>`: the code that would be applied, the second tab. The extension is the language label (`ts`, `tsx`, `py`, `go`, `sql`, `daml`, `http`, `bash`…). Keep one snippet per node.
+- `<id>.pseudo`: plain-text pseudocode.
 
-For an inline child, use `code: { pseudo: "…", snippet: { lang: ts, source: "…" } }` instead. A file node can't have both inline `code` and sidecars.
+For an inline child, use `code: { pseudo: "…" }` instead. A file node can't have both inline `code` and a pseudocode sidecar.
 
 ## Journey file (`journeys/<id>.yaml`)
 

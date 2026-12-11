@@ -49,7 +49,7 @@ export function renderHtml(design, { live = false } = {}) {
     }
   }
 
-  // Escape "</" so code snippets can never close the <script> tag.
+  // Escape "</" so embedded data cannot close the <script> tag.
   const json = JSON.stringify(design).replace(/<\//g, '<\\/')
 
   return template.replace(DESIGN_MARKER, () => json).replace(LIVE_MARKER, () => (live ? LIVE_SCRIPT : ''))

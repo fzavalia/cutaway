@@ -277,15 +277,11 @@ const cmds = {
 
     const { n, parent } = all.get(id)
     const file = l.loc.nodes.get(id)
-    const base = file.replace(/\.yaml$/, '')
-    const side = existsSync(join(input, dirname(file)))
-      ? readdirSync(join(input, dirname(file)))
-          .filter(f => f.startsWith(base.split('/').pop() + '.') && !f.endsWith('.yaml'))
-          .map(f => join(dirname(file), f))
-      : []
+    const pseudoFile = l.loc.pseudocode.get(id)
+    const code = pseudoFile ?? (typeof n.code?.pseudo === 'string' ? 'inline' : null)
 
     console.log(`${id}  [${n.kind}${n.status ? ', ' + n.status : ''}] ${n.title}`)
-    console.log(`file: ${file}${side.length ? `\ncode: ${side.join(', ')}` : n.code ? '\ncode: inline' : ''}`)
+    console.log(`file: ${file}${code ? `\ncode: ${code}` : ''}`)
     console.log(`summary: ${n.summary ?? ''}${n.tech ? `\ntech: ${n.tech}` : ''}`)
     console.log(
       `parent: ${parent ?? '(overview)'}${n.children?.length ? `\nchildren: ${n.children.map(c => c.id).join(', ')}` : ''}`,

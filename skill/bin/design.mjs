@@ -7381,7 +7381,6 @@ var REL_KEYS = ["to", "kind", "label"];
 var STEP_KEYS = ["from", "to", "label", "back"];
 var JOURNEY_KEYS = ["id", "title", "actor", "steps"];
 var APP_KEYS = ["title", "summary", "order", "journeyOrder"];
-var SNIPPET_RE = /^(.+)\.snippet\.([A-Za-z0-9+-]+)$/;
 var NODE_KEYS = [
   "id",
   "kind",
@@ -7423,7 +7422,13 @@ function load(input) {
 }
 function makeCtx(root) {
   const errors = [];
-  const loc = { nodes: /* @__PURE__ */ new Map(), relations: [], journeys: /* @__PURE__ */ new Map(), app: null };
+  const loc = {
+    nodes: /* @__PURE__ */ new Map(),
+    pseudocode: /* @__PURE__ */ new Map(),
+    relations: [],
+    journeys: /* @__PURE__ */ new Map(),
+    app: null
+  };
   const relations = [];
   const rel = (p) => relative(root, p) || basename(p);
   const readYaml = (path) => {
@@ -7625,34 +7630,14 @@ function loadDir(root) {
       }
       const fullId = parent ? `${parent}.${id}` : id;
       const pseudoF = `${id}.pseudo`;
-      const hasPseudo = entries.includes(pseudoF) && isFile(join(dir, pseudoF));
-      const snippets = entries.filter((e) => {
-        const m = e.match(SNIPPET_RE);
-        return m && m[1] === id && isFile(join(dir, e));
-      });
-      if (hasPseudo || snippets.length) {
+      if (entries.includes(pseudoF) && isFile(join(dir, pseudoF))) {
         if (raw.code !== void 0) {
-          ctx.errors.push(`${file}: has inline "code" and sidecar files; keep code in the sidecars only`);
+          ctx.errors.push(`${file}: has inline "code" and a pseudocode sidecar; keep pseudocode in the sidecar only`);
         }
-        const code = {};
-        if (hasPseudo) {
-          code.pseudo = readText(join(dir, pseudoF));
-          used.add(pseudoF);
-        }
-        if (snippets.length > 1) {
-          ctx.errors.push(`${file}: more than one snippet sidecar (${snippets.join(", ")}); keep one`);
-        }
-        if (snippets.length) {
-          const s = snippets[0];
-          code.snippet = {
-            lang: s.match(SNIPPET_RE)[2],
-            source: readText(join(dir, s))
-          };
-          for (const x of snippets) {
-            used.add(x);
-          }
-        }
-        n.out.code = code;
+        const pseudoPath = join(dir, pseudoF);
+        n.out.code = { pseudo: readText(pseudoPath) };
+        ctx.loc.pseudocode.set(fullId, ctx.rel(pseudoPath));
+        used.add(pseudoF);
       }
       const sub = join(dir, id);
       let fileKids = [];
@@ -7672,9 +7657,9 @@ function loadDir(root) {
           `${ctx.rel(p)}/: folder has no matching ${e}.yaml next to it (a folder holds the children of the node with the same name)`
         );
       } else {
-        const m = e.match(SNIPPET_RE) || e.match(/^(.+)\.pseudo$/);
+        const m = e.match(/^(.+)\.pseudo$/);
         ctx.errors.push(
-          m && !ids.has(m[1]) ? `${ctx.rel(p)}: code sidecar with no ${m[1]}.yaml next to it` : `${ctx.rel(p)}: unexpected file (node folders hold only <id>.yaml, <id>.pseudo, <id>.snippet.<lang> and <id>/ folders)`
+          m && !ids.has(m[1]) ? `${ctx.rel(p)}: code sidecar with no ${m[1]}.yaml next to it` : `${ctx.rel(p)}: unexpected file (node folders hold only <id>.yaml, <id>.pseudo and <id>/ folders)`
         );
       }
     }
@@ -7737,7 +7722,6 @@ var KINDS = [
   "template",
   "external"
 ];
-var isObj2 = (v) => v && typeof v === "object" && !Array.isArray(v);
 function validate(design, loc) {
   const errors = [];
   const warnings = [];
@@ -7796,29 +7780,16 @@ function validate(design, loc) {
         );
       }
       if (n.code !== void 0) {
-        if (typeof n.code !== "object" || n.code === null) {
-          errors.push(at(f, `${fullId}: code must be a mapping with pseudo and/or snippet`));
+        if (typeof n.code !== "object" || n.code === null || Array.isArray(n.code)) {
+          errors.push(at(f, `${fullId}: code must be a mapping with a pseudo field`));
         } else {
           for (const k of Object.keys(n.code)) {
-            if (!["pseudo", "snippet"].includes(k)) {
+            if (k !== "pseudo") {
               errors.push(at(f, `${fullId}: code has unknown key "${k}"`));
             }
           }
           if (n.code.pseudo !== void 0 && typeof n.code.pseudo !== "string") {
             errors.push(at(f, `${fullId}: code.pseudo must be text`));
-          }
-          const sn = n.code.snippet;
-          if (sn !== void 0) {
-            if (!isObj2(sn) || typeof sn.lang !== "string" || typeof sn.source !== "string" || !sn.source) {
-              errors.push(at(f, `${fullId}: code.snippet needs lang + source (both text)`));
-            } else if (!/^[A-Za-z0-9+-]+$/.test(sn.lang)) {
-              errors.push(
-                at(
-                  f,
-                  `${fullId}: code.snippet lang "${sn.lang}" may only use letters, digits, + and - (it becomes the file extension)`
-                )
-              );
-            }
           }
         }
       }
@@ -8057,9 +8028,6 @@ function writeSharded(design, outDir) {
     write(base + ".yaml", toYaml(o));
     if (n.code?.pseudo) {
       write(base + ".pseudo", n.code.pseudo);
-    }
-    if (n.code?.snippet) {
-      write(`${base}.snippet.${n.code.snippet.lang}`, n.code.snippet.source);
     }
     for (const c of n.children ?? []) {
       node(c, path);
@@ -8389,11 +8357,11 @@ actor: ${j.actor}` : ""}`);
     }
     const { n, parent } = all.get(id);
     const file = l.loc.nodes.get(id);
-    const base = file.replace(/\.yaml$/, "");
-    const side = existsSync3(join4(input, dirname3(file))) ? readdirSync2(join4(input, dirname3(file))).filter((f) => f.startsWith(base.split("/").pop() + ".") && !f.endsWith(".yaml")).map((f) => join4(dirname3(file), f)) : [];
+    const pseudoFile = l.loc.pseudocode.get(id);
+    const code = pseudoFile ?? (typeof n.code?.pseudo === "string" ? "inline" : null);
     console.log(`${id}  [${n.kind}${n.status ? ", " + n.status : ""}] ${n.title}`);
-    console.log(`file: ${file}${side.length ? `
-code: ${side.join(", ")}` : n.code ? "\ncode: inline" : ""}`);
+    console.log(`file: ${file}${code ? `
+code: ${code}` : ""}`);
     console.log(`summary: ${n.summary ?? ""}${n.tech ? `
 tech: ${n.tech}` : ""}`);
     console.log(

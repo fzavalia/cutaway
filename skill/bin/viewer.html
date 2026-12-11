@@ -9,7 +9,7 @@
     <meta name="theme-color" content="#101c14" />
     <meta
       name="claude:search"
-      content="An interactive architecture viewer: start at one system overview, click a card to zoom into its components, then into endpoints, and finally into pseudocode and code snippets. Guided journeys step through a flow and zoom to each step. A dark forest workspace with a sidebar for nodes and journeys, a dotted canvas, and lime highlights for active controls and journey steps."
+      content="An interactive architecture viewer: start at one system overview, click a card to zoom into its components, then into endpoints, and finally into pseudocode. Guided journeys step through a flow and zoom to each step. A dark forest workspace with a sidebar for nodes and journeys, a dotted canvas, and lime highlights for active controls and journey steps."
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link
@@ -1133,40 +1133,18 @@
         align-self: start;
         box-shadow: var(--sh-overlay);
       }
-      .tabs {
+      .code-header {
         display: flex;
         align-items: center;
         gap: 6px;
+        justify-content: space-between;
         padding: 8px;
+        color: var(--code-ink);
+        font-weight: 600;
         border-bottom: 1px solid var(--code-line);
         background: var(--code-panel);
       }
-      .tabs [role='tab'] {
-        background: none;
-        border: 0;
-        padding: 6px 14px;
-        border-radius: 10px;
-        cursor: pointer;
-        color: var(--code-mute);
-        font-weight: 600;
-        min-height: 34px;
-      }
-      .tabs [role='tab'][aria-selected='true'] {
-        background: var(--accent);
-        color: var(--accent-ink);
-      }
-      .tabs [role='tab']:disabled {
-        opacity: 0.4;
-        cursor: default;
-      }
-      .tabs .lang {
-        margin-left: auto;
-        font:
-          12px 'JetBrains Mono',
-          monospace;
-        color: var(--code-faint);
-      }
-      .tabs .btn {
+      .code-header .btn {
         min-height: 32px;
         padding: 0 12px;
         font-size: 13px;
@@ -1643,7 +1621,7 @@
         // ── state + routing (#wallet-gateway, #journey-signIn-2) ──
         // zoom is the user's own zoom; fit (the default) instead shrinks each level to fit the window, down to
         // FIT_MIN; z is the zoom the current level is drawn at
-        const st = { focus: null, journey: null, step: 0, tab: 'pseudo', side: 'explore', zoom: 1, fit: true, z: 1 }
+        const st = { focus: null, journey: null, step: 0, side: 'explore', zoom: 1, fit: true, z: 1 }
         const FIT_MIN = 0.75
 
         const hashFor = () =>
@@ -2676,25 +2654,15 @@
             })
           }
 
-          const c = n.code || {}
-          const has = { pseudo: !!c.pseudo, snippet: !!(c.snippet && c.snippet.source) }
+          const pseudo = n.code?.pseudo
           const journeys = inJ.length
             ? `<h3>In journeys</h3><ul class="rels">${inJ.map(({ j, i }) => `<li><button class="rel" data-journey="${esc(j.id)}" data-step="${i}">${ic('route')}<b>${esc(j.title)} · step ${i + 1}</b>${j.steps[i].label ? `<small>${esc(j.steps[i].label)}</small>` : ''}</button></li>`).join('')}</ul>`
             : ''
 
-          if (!has[st.tab]) {
-            st.tab = has.pseudo ? 'pseudo' : 'snippet'
-          }
-
-          const body = st.tab === 'pseudo' ? c.pseudo : c.snippet && c.snippet.source
-          const code =
-            has.pseudo || has.snippet
-              ? `<div class="code"><div class="tabs" role="tablist">
-        <button role="tab" data-tab="pseudo" aria-selected="${st.tab === 'pseudo'}"${has.pseudo ? '' : ' disabled'}>Pseudocode</button>
-        <button role="tab" data-tab="snippet" aria-selected="${st.tab === 'snippet'}"${has.snippet ? '' : ' disabled'}>Snippet</button>
-        <span class="lang">${st.tab === 'snippet' ? esc(c.snippet.lang) : 'pseudo'}</span><button class="btn" id="copy">Copy</button></div>
-        <pre><code>${esc(body || '')}</code></pre></div>`
-              : `<div class="code"><div class="empty">${n.kind === 'actor' ? `A person, not code.${inJ.length ? ' Pick one of their journeys under In journeys.' : ''}` : 'Data or third-party element: there is no code to write at this level.'}</div></div>`
+          const code = pseudo
+            ? `<div class="code"><div class="code-header"><span>Pseudocode</span><button class="btn" id="copy">Copy</button></div>
+        <pre><code>${esc(pseudo)}</code></pre></div>`
+            : `<div class="code"><div class="empty">${n.kind === 'actor' ? `A person, not code.${inJ.length ? ' Pick one of their journeys under In journeys.' : ''}` : 'Data or third-party element: there is no code to write at this level.'}</div></div>`
 
           el.innerHTML = `<div class="detail k-${esc(n.kind)}"><div class="dh">
       <div class="meta"><span class="chip"><i class="dot"></i>${kindName(n)}</span>${n.status ? `<span class="chip plan">${esc(n.status)}</span>` : ''}${n.tech ? `<span class="chip">${esc(n.tech)}</span>` : ''}</div>
@@ -3203,12 +3171,6 @@
 
           if (t.dataset.step !== undefined && st.journey) {
             return goStep(+t.dataset.step)
-          }
-
-          if (t.dataset.tab) {
-            st.tab = t.dataset.tab
-            render(current)
-            return
           }
 
           if (t.id === 'copy') {
