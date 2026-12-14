@@ -6,23 +6,23 @@
     <title>Zoomable architecture viewer</title>
     <meta name="page-type" content="software" />
     <meta name="site-kind" content="software" />
-    <meta name="theme-color" content="#101c14" />
+    <meta name="theme-color" content="#ffffff" />
     <meta
       name="description"
-      content="An interactive architecture viewer: start at one system overview, click a card to zoom into its components, then into endpoints, and finally into pseudocode. Guided journeys step through a flow and zoom to each step. A dark forest workspace with a sidebar for nodes and journeys, a dotted canvas, and lime highlights for active controls and journey steps."
+      content="Explore an architecture from system overview to pseudocode. Open nodes, inspect relationships, or follow a guided journey through the design."
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400..700&family=JetBrains+Mono:wght@400;500&display=swap"
-    />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400..800&display=swap" />
+    <link rel="stylesheet" href="tokens.css" />
     <link rel="stylesheet" href="viewer.css" />
   </head>
   <body>
     <header class="top">
       <div class="brand"><span class="logo" data-ic="layers"></span><span id="title">Architecture</span></div>
       <nav class="crumbs" id="crumbs" aria-label="Zoom level"></nav>
-      <span class="stats" id="stats"></span>
+      <button class="btn" id="findbtn" aria-label="Search the design" aria-keyshortcuts="/">
+        <i data-ic="search"></i><span>Search</span><kbd>/</kbd>
+      </button>
     </header>
     <dialog class="find" id="find" aria-label="Jump to a node">
       <div class="findq">
@@ -39,14 +39,12 @@
     </dialog>
     <main>
       <div class="ph">
-        <button class="iconbtn" id="back" aria-label="Zoom out" data-ic="back"></button>
         <div class="pt">
-          <h1 id="ptitle"></h1>
+          <button class="iconbtn" id="back" aria-label="Zoom out" data-ic="back"></button>
+          <h1 id="ptitle">Architecture map</h1>
           <p id="psum"></p>
         </div>
-        <button class="btn primary" id="findbtn" aria-label="Search the design" aria-keyshortcuts="/">
-          <i data-ic="search"></i><span>Search</span><kbd>/</kbd>
-        </button>
+        <dl class="stats" id="stats"></dl>
       </div>
       <aside class="side" id="side">
         <div class="stabs" role="tablist" aria-label="Sidebar">
@@ -61,13 +59,18 @@
         <div class="spane" id="pjourneys" role="tabpanel" hidden></div>
       </aside>
       <section class="cwrap">
-        <div id="stage" data-enter aria-live="polite"></div>
+        <div id="stage" aria-live="polite"></div>
+        <noscript><p class="empty">Enable JavaScript to explore the architecture map.</p></noscript>
         <div class="stepbar" id="stepbar" hidden>
-          <button class="btn" id="prev"><i data-ic="prev"></i>Previous step</button
-          ><button class="btn primary" id="next">Next step<i data-ic="next"></i></button>
+          <button class="btn" id="prev" aria-label="Previous step">
+            <i data-ic="prev"></i><span>Previous step</span>
+          </button>
+          <button class="btn primary" id="next" aria-label="Next step">
+            <span>Next step</span><i data-ic="next"></i>
+          </button>
           <p id="jpos"></p>
         </div>
-        <span class="hint" id="hint">Open a node · <kbd>Esc</kbd> go up a level</span>
+        <span class="hint" id="hint">Open a node. Press <kbd>Esc</kbd> to go up a level.</span>
         <div class="zoomctl" id="zoomctl" aria-label="Zoom">
           <button id="zout" aria-label="Zoom out of the canvas" data-ic="minus"></button
           ><button id="zreset" aria-label="Reset zoom">100%</button

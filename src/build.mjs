@@ -10,7 +10,7 @@ const here = dirname(fileURLToPath(import.meta.url))
 // Bundled: the viewer files sit next to design.mjs. From source: ../skill/bin.
 const VIEWER = [join(here, 'viewer.html'), join(here, '../skill/bin/viewer.html')].find(p => existsSync(p))
 
-const STYLE_TAG = '<link rel="stylesheet" href="viewer.css" />'
+const STYLE_FILES = ['tokens.css', 'viewer.css']
 const SCRIPT_TAG = '<script src="viewer.js"></script>'
 const DESIGN_MARKER = '/*__DESIGN__*/ null'
 const LIVE_MARKER = '/*__LIVE__*/'
@@ -44,15 +44,24 @@ export function renderHtml(design, { live = false } = {}) {
   }
 
   const dir = dirname(VIEWER)
-  const template = readFileSync(VIEWER, 'utf8')
+  let template = readFileSync(VIEWER, 'utf8')
 
-  for (const tag of [STYLE_TAG, SCRIPT_TAG]) {
+  for (const file of STYLE_FILES) {
+    const tag = `<link rel="stylesheet" href="${file}" />`
+
     if (!template.includes(tag)) {
       throw new Error(`viewer.html is missing ${tag}`)
     }
+
+    const css = readFileSync(join(dir, file), 'utf8')
+
+    template = template.replace(tag, () => `<style>\n${css}    </style>`)
   }
 
-  const css = readFileSync(join(dir, 'viewer.css'), 'utf8')
+  if (!template.includes(SCRIPT_TAG)) {
+    throw new Error(`viewer.html is missing ${SCRIPT_TAG}`)
+  }
+
   const js = readFileSync(join(dir, 'viewer.js'), 'utf8')
 
   for (const marker of [DESIGN_MARKER, LIVE_MARKER]) {
@@ -65,9 +74,7 @@ export function renderHtml(design, { live = false } = {}) {
   const json = JSON.stringify(design).replace(/<\//g, '<\\/')
   const script = js.replace(LIVE_MARKER, () => (live ? LIVE_SCRIPT : '')).replace(DESIGN_MARKER, () => json)
 
-  return template
-    .replace(STYLE_TAG, () => `<style>\n${css}    </style>`)
-    .replace(SCRIPT_TAG, () => `<script>\n${script}    </script>`)
+  return template.replace(SCRIPT_TAG, () => `<script>\n${script}    </script>`)
 }
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])

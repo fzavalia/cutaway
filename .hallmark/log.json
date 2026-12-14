@@ -1,0 +1,22 @@
+[
+  {
+    "mode": "redesign",
+    "depth": "full",
+    "scope": "app",
+    "shape": "app screen",
+    "theme": "custom",
+    "axes": "light/geometric-sans/cool",
+    "hero": null,
+    "nav": "project name, breadcrumbs and search above the map and explorer rail",
+    "footer": null,
+    "imagery": "live architecture diagram",
+    "photos": [],
+    "entry": "viewer",
+    "fingerprint": "project bar, title with design counts, explorer rail, interactive map",
+    "sections": ["overview", "nested graph", "detail", "journey", "search"],
+    "signature": "live architecture graph with pastel node-type labels",
+    "waived": ["39b", "80"],
+    "prompt": "Redesign the architecture viewer using the supplied light dashboard reference",
+    "date": "2026-12-14"
+  }
+]

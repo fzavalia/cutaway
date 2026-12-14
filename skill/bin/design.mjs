@@ -7899,7 +7899,7 @@ function validate(design, loc) {
 // src/build.mjs
 var here = dirname(fileURLToPath(import.meta.url));
 var VIEWER = [join2(here, "viewer.html"), join2(here, "../skill/bin/viewer.html")].find((p) => existsSync2(p));
-var STYLE_TAG = '<link rel="stylesheet" href="viewer.css" />';
+var STYLE_FILES = ["tokens.css", "viewer.css"];
 var SCRIPT_TAG = '<script src="viewer.js"></script>';
 var DESIGN_MARKER = "/*__DESIGN__*/ null";
 var LIVE_MARKER = "/*__LIVE__*/";
@@ -7926,13 +7926,19 @@ function renderHtml(design, { live = false } = {}) {
     throw new Error("viewer.html not found next to the CLI");
   }
   const dir = dirname(VIEWER);
-  const template = readFileSync2(VIEWER, "utf8");
-  for (const tag of [STYLE_TAG, SCRIPT_TAG]) {
+  let template = readFileSync2(VIEWER, "utf8");
+  for (const file of STYLE_FILES) {
+    const tag = `<link rel="stylesheet" href="${file}" />`;
     if (!template.includes(tag)) {
       throw new Error(`viewer.html is missing ${tag}`);
     }
+    const css = readFileSync2(join2(dir, file), "utf8");
+    template = template.replace(tag, () => `<style>
+${css}    </style>`);
   }
-  const css = readFileSync2(join2(dir, "viewer.css"), "utf8");
+  if (!template.includes(SCRIPT_TAG)) {
+    throw new Error(`viewer.html is missing ${SCRIPT_TAG}`);
+  }
   const js = readFileSync2(join2(dir, "viewer.js"), "utf8");
   for (const marker of [DESIGN_MARKER, LIVE_MARKER]) {
     if (!js.includes(marker)) {
@@ -7941,8 +7947,7 @@ function renderHtml(design, { live = false } = {}) {
   }
   const json = JSON.stringify(design).replace(/<\//g, "<\\/");
   const script = js.replace(LIVE_MARKER, () => live ? LIVE_SCRIPT : "").replace(DESIGN_MARKER, () => json);
-  return template.replace(STYLE_TAG, () => `<style>
-${css}    </style>`).replace(SCRIPT_TAG, () => `<script>
+  return template.replace(SCRIPT_TAG, () => `<script>
 ${script}    </script>`);
 }
 var esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);

@@ -942,8 +942,8 @@
         ? `<span class="s">in ${esc(N.get(n.parent).title)}</span>`
         : `<span class="s">${esc(n.summary)}</span>`
 
-    return `<button class="box k-${esc(n.kind)}${p.ctx ? ' ctx' : ''}${n.status === 'planned' ? ' planned' : ''}" data-id="${esc(id)}" style="left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px" title="${esc(n.summary)}">
-    <span class="k"><i class="dot"></i>${kindName(n)}${n.status === 'planned' ? ' · planned' : ''}</span><b${n.title.length > 24 ? ' class="long"' : ''}>${esc(n.title).replace(/\//g, '/<wbr>')}</b>${sub}${badge}</button>`
+    return `<button class="box k-${esc(n.kind)}${p.ctx ? ' ctx' : ''}${p.h < 100 ? ' compact' : ''}${n.status === 'planned' ? ' planned' : ''}" data-id="${esc(id)}" style="left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px" title="${esc(n.summary)}">
+    <span class="k">${kindName(n)}${n.status === 'planned' ? ' (planned)' : ''}</span><b${n.title.length > 24 ? ' class="long"' : ''}>${esc(n.title).replace(/\//g, '/<wbr>')}</b>${sub}${badge}</button>`
   }
 
   const renderGraph = (F, el) => {
@@ -1185,7 +1185,7 @@
               .map(r => {
                 const o = N.get(r[side])
 
-                return `<li><button class="rel k-${esc(o.kind)}" data-go="${esc(o.id)}"><i class="dot"></i><b>${esc(o.title)}</b>${r.label ? `<small>${esc(r.label)}</small>` : ''}</button></li>`
+                return `<li><button class="rel" data-go="${esc(o.id)}"><b>${esc(o.title)}</b>${r.label ? `<small>${esc(r.label)}</small>` : ''}${ic('chev')}</button></li>`
               })
               .join('')}</ul>`,
         )
@@ -1217,7 +1217,7 @@
 
     const pseudo = n.code?.pseudo
     const journeys = inJ.length
-      ? `<h3>In journeys</h3><ul class="rels">${inJ.map(({ j, i }) => `<li><button class="rel" data-journey="${esc(j.id)}" data-step="${i}">${ic('route')}<b>${esc(j.title)} · step ${i + 1}</b>${j.steps[i].label ? `<small>${esc(j.steps[i].label)}</small>` : ''}</button></li>`).join('')}</ul>`
+      ? `<h3>In journeys</h3><ul class="rels">${inJ.map(({ j, i }) => `<li><button class="rel" data-journey="${esc(j.id)}" data-step="${i}"><b>${esc(j.title)} (step ${i + 1})</b>${j.steps[i].label ? `<small>${esc(j.steps[i].label)}</small>` : ''}${ic('chev')}</button></li>`).join('')}</ul>`
       : ''
 
     const code = pseudo
@@ -1441,8 +1441,10 @@
 
   $('title').textContent = D.title || 'Architecture'
   document.title = D.title || document.title
-  $('stats').textContent =
-    `${N.size} nodes · ${RELS.length} relations · ${JOURNEYS.length} journey${JOURNEYS.length === 1 ? '' : 's'}`
+  $('stats').innerHTML = `
+    <div><dt>Nodes</dt><dd>${N.size}</dd></div>
+    <div><dt>Relations</dt><dd>${RELS.length}</dd></div>
+    <div><dt>${JOURNEYS.length === 1 ? 'Journey' : 'Journeys'}</dt><dd>${JOURNEYS.length}</dd></div>`
 
   const paintZoom = () => {
     $('zreset').textContent = Math.round(st.z * 100) + '%'
@@ -1483,7 +1485,7 @@
     if (!j) {
       return `<p class="slabel">Journeys</p><ul class="jlist">${JOURNEYS.map(
         x =>
-          `<li><button class="jcard" data-journey="${esc(x.id)}"><span class="ji">${ic('route')}</span><b>${esc(x.title)}</b><small>${x.steps.length} steps${x.actor && N.has(x.actor) ? ' · ' + esc(N.get(x.actor).title) : ''}</small>${ic('chev')}</button></li>`,
+          `<li><button class="jcard" data-journey="${esc(x.id)}"><span class="ji">${ic('route')}</span><b>${esc(x.title)}</b><small>${x.steps.length} steps${x.actor && N.has(x.actor) ? ' with ' + esc(N.get(x.actor).title) : ''}</small>${ic('chev')}</button></li>`,
       ).join('')}</ul>`
     }
 
@@ -1631,7 +1633,7 @@
               n.id,
             )
               .map(x => esc(N.get(x).title))
-              .join(' › ')} · ${esc(n.summary)}</small></button></li>`,
+              .join(' › ')}${n.summary ? ` — ${esc(n.summary)}` : ''}</small></button></li>`,
         )
         .join('') || '<li class="empty">No match</li>'
   }
