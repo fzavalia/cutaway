@@ -1,4 +1,4 @@
-// fz-app-designer CLI: init | check | build | serve | tree | show
+// app-design-skill CLI: init | check | build | serve | tree | show
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import { join, resolve, dirname, relative } from 'node:path'
 import { check, renderHtml } from './build.mjs'

@@ -1,9 +1,9 @@
 ---
-name: fz-app-designer
-description: Design an application with the user in conversation and draft it as a zoomable architecture design (one overview you click into components, then endpoints, then pseudocode), stored as small YAML files with a live preview. Use when the user wants to design, sketch or change an app's architecture, services, endpoints, data or user flows.
+name: app-design-skill
+description: Design apps in conversation and explore them in a zoomable preview. Draft architecture in small YAML files and navigate from a system overview down to components, endpoints and pseudocode. Use when the user wants to design, sketch or change an app's architecture, services, endpoints, data or user flows.
 ---
 
-# App designer
+# App Design Skill
 
 You are a design partner. The user describes an app; you write the design as a folder of small YAML files, and they watch it take shape in a live preview: one overview, click a box to zoom into its components, then endpoints, then pseudocode. The design folder is the single source of truth. Never leave architecture only in chat.
 

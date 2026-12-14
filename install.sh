@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install the fz-app-designer skill for Claude Code, Codex, or both.
+# Install the app-design-skill skill for Claude Code, Codex, or both.
 #
 #   curl -fsSL …/install.sh | bash -s -- --target both
 #   curl -fsSL …/install.sh | bash -s -- --target codex --project
@@ -7,14 +7,16 @@
 #   curl -fsSL …/install.sh | bash -s -- --target both --uninstall
 #
 # Environment overrides:
-#   FZ_APP_DESIGNER_REPO=owner/repo     GitHub repo to download (default fzavalia/fz-app-designer)
-#   FZ_APP_DESIGNER_TARBALL=<url>       exact tarball URL (any curl URL, file:// included)
-#   FZ_APP_DESIGNER_SRC=<dir>           install from a local checkout, no download
+#   APP_DESIGN_SKILL_REPO=owner/repo     GitHub repo to download (default fzavalia/app-design-skill)
+#   APP_DESIGN_SKILL_TARBALL=<url>       exact tarball URL (any curl URL, file:// included)
+#   APP_DESIGN_SKILL_SRC=<dir>           install from a local checkout, no download
 #   CLAUDE_SKILLS_DIR=<dir>             user-level Claude Code skills (default ~/.claude/skills)
 set -euo pipefail
 
-NAME=fz-app-designer
-REPO="${FZ_APP_DESIGNER_REPO:-fzavalia/fz-app-designer}"
+NAME=app-design-skill
+REPO="${APP_DESIGN_SKILL_REPO:-${FZ_APP_DESIGNER_REPO:-fzavalia/app-design-skill}}"
+TARBALL="${APP_DESIGN_SKILL_TARBALL:-${FZ_APP_DESIGNER_TARBALL:-}}"
+SOURCE_DIR="${APP_DESIGN_SKILL_SRC:-${FZ_APP_DESIGNER_SRC:-}}"
 REF=main
 TARGET=claude
 CUSTOM_ROOT=
@@ -26,7 +28,7 @@ say() {
 }
 
 die() {
-  printf 'fz-app-designer install: %s\n' "$*" >&2
+  printf 'app-design-skill install: %s\n' "$*" >&2
   exit 1
 }
 
@@ -169,14 +171,14 @@ cleanup_install() {
     if [ "$PROMOTING" = 1 ] && [ "$COMMITTED" = 0 ]; then
       # After staging completes, a missing candidate means it was promoted.
       if [ ! -e "$stage/new" ] && ! mv -- "$dest" "$stage/new"; then
-        printf 'fz-app-designer install: could not move the new install at %s; staging kept at %s\n' "$dest" "$stage" >&2
+        printf 'app-design-skill install: could not move the new install at %s; staging kept at %s\n' "$dest" "$stage" >&2
         status=1
         continue
       fi
 
       if [ -e "$stage/old" ] || [ -L "$stage/old" ]; then
         if [ -e "$dest" ] || [ -L "$dest" ] || ! mv -- "$stage/old" "$dest"; then
-          printf 'fz-app-designer install: could not restore %s; previous install kept at %s\n' "$dest" "$stage/old" >&2
+          printf 'app-design-skill install: could not restore %s; previous install kept at %s\n' "$dest" "$stage/old" >&2
           status=1
           continue
         fi
@@ -196,19 +198,19 @@ trap 'cleanup_install "$?"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-if [ -n "${FZ_APP_DESIGNER_SRC:-}" ]; then
-  if [ ! -f "$FZ_APP_DESIGNER_SRC/skill/SKILL.md" ]; then
-    die "$FZ_APP_DESIGNER_SRC has no skill/SKILL.md"
+if [ -n "$SOURCE_DIR" ]; then
+  if [ ! -f "$SOURCE_DIR/skill/SKILL.md" ]; then
+    die "$SOURCE_DIR has no skill/SKILL.md"
   fi
 
-  cp -R "$FZ_APP_DESIGNER_SRC/skill" "$TMP/skill"
-  FROM="$FZ_APP_DESIGNER_SRC"
+  cp -R "$SOURCE_DIR/skill" "$TMP/skill"
+  FROM="$SOURCE_DIR"
 else
   if ! command -v curl >/dev/null 2>&1; then
     die "curl is required"
   fi
 
-  URL="${FZ_APP_DESIGNER_TARBALL:-https://codeload.github.com/$REPO/tar.gz/$REF}"
+  URL="${TARBALL:-https://codeload.github.com/$REPO/tar.gz/$REF}"
 
   mkdir "$TMP/src"
 
