@@ -2662,7 +2662,7 @@
           const code = pseudo
             ? `<div class="code"><div class="code-header"><span>Pseudocode</span><button class="btn" id="copy">Copy</button></div>
         <pre><code>${esc(pseudo)}</code></pre></div>`
-            : `<div class="code"><div class="empty">${n.kind === 'actor' ? `A person, not code.${inJ.length ? ' Pick one of their journeys under In journeys.' : ''}` : 'Data or third-party element: there is no code to write at this level.'}</div></div>`
+            : ''
 
           el.innerHTML = `<div class="detail k-${esc(n.kind)}"><div class="dh">
       <div class="meta"><span class="chip"><i class="dot"></i>${kindName(n)}</span>${n.status ? `<span class="chip plan">${esc(n.status)}</span>` : ''}${n.tech ? `<span class="chip">${esc(n.tech)}</span>` : ''}</div>
