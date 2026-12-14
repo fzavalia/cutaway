@@ -1,0 +1,6 @@
+kind: external
+title: Skills CLI
+summary: Installs the skill into each selected agent's skills directory
+relations:
+  - { to: github, kind: reads, label: fetches the packaged skill }
+  - { to: skill, kind: writes, label: installs instructions and bundled assets }

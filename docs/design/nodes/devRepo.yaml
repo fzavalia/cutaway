@@ -1,8 +1,8 @@
 kind: system
 title: Development repo
-summary: This repo — CLI sources, bundler, tests and the installer
-tech: Node.js, esbuild, node:test, bash
+summary: CLI sources, bundler, tests and the packaged skill
+tech: Node.js, esbuild, node:test
 relations:
   - { to: npm, kind: uses, label: bundles with esbuild }
-  - { to: github, kind: calls, label: install downloads the tarball }
-  - { to: skill, kind: writes, label: "builds the CLI, installs the skill" }
+  - { to: github, kind: calls, label: publishes the packaged skill }
+  - { to: skill, kind: writes, label: bundles the design CLI }

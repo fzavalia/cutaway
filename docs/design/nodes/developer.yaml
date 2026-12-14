@@ -5,4 +5,5 @@ relations:
   - { to: agent, kind: interacts, label: 'describes the app, asks for changes' }
   - { to: browser, kind: interacts, label: opens the preview }
   - { to: skill.viewer, kind: interacts, label: 'zooms in, steps through journeys' }
-  - { to: devRepo, kind: interacts, label: tests and installs }
+  - { to: devRepo, kind: interacts, label: tests and bundles }
+  - { to: skillsCli, kind: interacts, label: runs npx skills add }

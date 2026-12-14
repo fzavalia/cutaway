@@ -1,5 +1,5 @@
 kind: external
 title: GitHub
-summary: Hosts the repo the installer downloads from
-description: Not published yet. Until then, install from a checkout.
+summary: Hosts the repository that the Skills CLI installs from
+description: The repository is private. The Skills CLI can also install from a local checkout.
 status: planned
