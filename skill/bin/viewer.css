@@ -524,80 +524,72 @@ main {
 .jhead {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 0 0 16px;
+  gap: 4px;
+  margin: 0 0 8px;
 }
 .jhead .iconbtn {
+  flex: none;
   width: 32px;
   height: 32px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
 }
-.jhead b {
-  font-weight: 700;
-  flex: 1;
-  font-size: 18px;
+.jhead .iconbtn:hover {
+  background: var(--recess);
+}
+.jhead h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
 }
 .steps {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: grid;
-  gap: 8px;
+}
+.steps > li + li {
+  border-top: 1px solid var(--line);
 }
 .step {
   display: grid;
   grid-template-columns: 24px minmax(0, 1fr);
-  gap: 4px 8px;
+  align-items: baseline;
+  gap: 8px;
   width: 100%;
-  padding: 8px 12px;
-  background: var(--panel2);
-  border: 1px solid var(--line);
-  border-radius: var(--r);
+  min-height: 44px;
+  padding: 10px 8px;
+  background: none;
+  border: 0;
+  border-radius: 6px;
   cursor: pointer;
   text-align: left;
 }
 .step:hover {
-  border-color: var(--line);
-  background: var(--panel3);
+  background: var(--recess);
+}
+.step:focus-visible {
+  outline-offset: -2px;
 }
 .step .n {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 8px;
-  background: var(--panel);
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--ink);
-  grid-row: span 2;
-  border: 1px solid var(--line2);
+  color: var(--mute);
   font-family: var(--font-mono);
+  font-size: 12px;
+  text-align: center;
 }
 .step .l {
-  font-weight: 500;
   overflow-wrap: anywhere;
-}
-.step small {
-  color: var(--mute);
-  font-size: 12px;
-  grid-column: 2;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.step.done .n {
-  color: var(--ink);
-  background: var(--selected-muted);
 }
 .step[aria-current] {
   background: var(--accent-soft);
-  box-shadow: var(--sh);
-  border-color: var(--selected-line);
+  color: var(--accent);
+  font-weight: 700;
 }
 .step[aria-current] .n {
-  background: var(--accent);
-  color: var(--accent-ink);
-  border-color: var(--accent);
+  color: inherit;
 }
 .muted {
   color: var(--mute);

@@ -1489,12 +1489,13 @@
       ).join('')}</ul>`
     }
 
-    return `<div class="jhead"><button class="iconbtn" id="jclose" aria-label="Close journey">${ic('back')}</button><b>${esc(j.title)}</b><span class="chip">${st.step + 1}/${j.steps.length}</span></div>
+    return `<div class="jhead"><button class="iconbtn" id="jclose" aria-label="Back to journeys">${ic('back')}</button><h3>${esc(j.title)}</h3></div>
             <ol class="steps">${j.steps
-              .map(
-                (s, i) =>
-                  `<li><button class="step${i < st.step ? ' done' : ''}" data-step="${i}"${i === st.step ? ' aria-current="step"' : ''}><span class="n">${i + 1}</span><span class="l">${esc(s.label || '')}</span><small>${esc(N.get(sender(s)).title)} → ${esc(N.get(receiver(s)).title)}</small></button></li>`,
-              )
+              .map((s, i) => {
+                const label = s.label || `${N.get(sender(s)).title} → ${N.get(receiver(s)).title}`
+
+                return `<li><button class="step" data-step="${i}"${i === st.step ? ' aria-current="step"' : ''}><span class="n">${i + 1}</span><span class="l">${esc(label)}</span></button></li>`
+              })
               .join('')}</ol>`
   }
 
