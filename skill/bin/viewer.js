@@ -1483,9 +1483,9 @@
     const j = st.journey
 
     if (!j) {
-      return `<p class="slabel">Journeys</p><ul class="jlist">${JOURNEYS.map(
+      return `<ul class="jlist" aria-label="Journeys">${JOURNEYS.map(
         x =>
-          `<li><button class="jcard" data-journey="${esc(x.id)}"><span class="ji">${ic('route')}</span><b>${esc(x.title)}</b><small>${x.steps.length} steps${x.actor && N.has(x.actor) ? ' with ' + esc(N.get(x.actor).title) : ''}</small>${ic('chev')}</button></li>`,
+          `<li><button class="jcard" data-journey="${esc(x.id)}"><span class="jcopy"><b>${esc(x.title)}</b><small>${x.steps.length} steps${x.actor && N.has(x.actor) ? ' with ' + esc(N.get(x.actor).title) : ''}</small></span>${ic('chev')}</button></li>`,
       ).join('')}</ul>`
     }
 
