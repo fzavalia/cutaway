@@ -1772,6 +1772,10 @@
   })
 
   document.addEventListener('keydown', ev => {
+    if (!stage.getClientRects().length) {
+      return
+    }
+
     if (ev.target.closest && ev.target.closest('input,textarea')) {
       return
     }
@@ -1890,6 +1894,11 @@
 
   const ro = new ResizeObserver(() => {
     clearTimeout(rt)
+
+    if (!stage.getClientRects().length) {
+      findDlg.close()
+      return
+    }
 
     rt = setTimeout(() => {
       if (current) {
