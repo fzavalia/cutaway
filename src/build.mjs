@@ -1,4 +1,4 @@
-// Inlines a validated design into viewer.html → one self-contained HTML file.
+// Inlines viewer assets and a validated design into one self-contained HTML file.
 import { readFileSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -7,9 +7,11 @@ import { validate } from './validate.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 
-// Bundled: viewer.html sits next to design.mjs (skill/bin). From source: ../skill/bin.
+// Bundled: the viewer files sit next to design.mjs. From source: ../skill/bin.
 const VIEWER = [join(here, 'viewer.html'), join(here, '../skill/bin/viewer.html')].find(p => existsSync(p))
 
+const STYLE_TAG = '<link rel="stylesheet" href="viewer.css" />'
+const SCRIPT_TAG = '<script src="viewer.js"></script>'
 const DESIGN_MARKER = '/*__DESIGN__*/ null'
 const LIVE_MARKER = '/*__LIVE__*/'
 const LIVE_SCRIPT = "new EventSource('/__events').addEventListener('reload', () => location.reload());"
@@ -41,18 +43,31 @@ export function renderHtml(design, { live = false } = {}) {
     throw new Error('viewer.html not found next to the CLI')
   }
 
+  const dir = dirname(VIEWER)
   const template = readFileSync(VIEWER, 'utf8')
 
-  for (const m of [DESIGN_MARKER, LIVE_MARKER]) {
-    if (!template.includes(m)) {
-      throw new Error(`viewer.html is missing ${m}`)
+  for (const tag of [STYLE_TAG, SCRIPT_TAG]) {
+    if (!template.includes(tag)) {
+      throw new Error(`viewer.html is missing ${tag}`)
+    }
+  }
+
+  const css = readFileSync(join(dir, 'viewer.css'), 'utf8')
+  const js = readFileSync(join(dir, 'viewer.js'), 'utf8')
+
+  for (const marker of [DESIGN_MARKER, LIVE_MARKER]) {
+    if (!js.includes(marker)) {
+      throw new Error(`viewer.js is missing ${marker}`)
     }
   }
 
   // Escape "</" so embedded data cannot close the <script> tag.
   const json = JSON.stringify(design).replace(/<\//g, '<\\/')
+  const script = js.replace(LIVE_MARKER, () => (live ? LIVE_SCRIPT : '')).replace(DESIGN_MARKER, () => json)
 
-  return template.replace(DESIGN_MARKER, () => json).replace(LIVE_MARKER, () => (live ? LIVE_SCRIPT : ''))
+  return template
+    .replace(STYLE_TAG, () => `<style>\n${css}    </style>`)
+    .replace(SCRIPT_TAG, () => `<script>\n${script}    </script>`)
 }
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])

@@ -476,7 +476,12 @@ test('bundled CLI works from a copy with no node_modules', () => {
   assert.match(run('init', '--title', 'Todo app'), /created docs\/design/)
   assert.match(run('check'), /2 nodes, 1 relations, 0 journeys/)
   assert.match(run('build'), /docs\/design\/dist\/index\.html/)
-  assert.ok(readFileSync(join(work, 'docs/design/dist/index.html'), 'utf8').includes('"title":"Todo app"'))
+
+  const html = readFileSync(join(work, 'docs/design/dist/index.html'), 'utf8')
+
+  assert.match(html, /<style>\s*:root\s*\{/)
+  assert.match(html, /<script>\s*\{\s*const D = \{[^\n]*"title":"Todo app"/)
+  assert.doesNotMatch(html, /(?:href|src)="viewer\.(?:css|js)"|new EventSource/)
   assert.match(run('tree'), /app {2}\[system, planned\] Todo app {2}— nodes\/app\.yaml/)
   assert.match(run('show', 'app'), /in:\n {2}interacts ← user/)
 
