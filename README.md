@@ -6,6 +6,18 @@ An Agent Skill for Claude Code and Codex. Start at the app overview and click th
 
 The design is a folder of small YAML files that mirrors the node tree, so agents edit one small file at a time, even on big projects. A live preview reloads on every change.
 
+## Live preview
+
+The architecture overview maps this project's systems and how they connect.
+
+![Architecture overview showing the developer, coding agent, App Design Skill, and connected systems](docs/images/design-overview.png)
+
+The “Draft a design from a prompt” journey zooms into the skill and highlights the step where the coding agent starts the preview.
+
+![Step 3 of the draft journey highlighting the coding agent's init and serve call to the CLI](docs/images/design-journey.png)
+
+To explore the same design, run `node skill/bin/design.mjs serve docs/design` from the repository root and open the URL it prints.
+
 ## Install
 
 `npx skills` requires Node.js 22.20.0 or later.
