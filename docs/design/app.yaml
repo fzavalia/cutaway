@@ -1,3 +1,3 @@
 title: fz-app-designer
-summary: A Claude skill that drafts an app's architecture as zoomable YAML, with a live preview
+summary: An Agent Skill for Claude Code and Codex that drafts an app's architecture as zoomable YAML with a live preview
 journeyOrder: [draft, release]

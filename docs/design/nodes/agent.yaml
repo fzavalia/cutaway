@@ -1,8 +1,8 @@
 kind: actor
-title: Claude Code
+title: Coding agent
 summary: The agent that follows the skill, runs the CLI and edits the YAML
-tech: Claude Code (skills)
+tech: Claude Code or Codex
 relations:
   - { to: skill.instructions, kind: uses, label: follows the playbook }
-  - { to: skill.cli, kind: calls, label: "init, serve, check, tree, show" }
+  - { to: skill.cli, kind: calls, label: 'init, serve, check, tree, show' }
   - { to: designFolder, kind: writes, label: edits one shard at a time }

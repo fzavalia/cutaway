@@ -1,31 +1,46 @@
 # fz-app-designer
 
-A Claude skill that designs an app with you in conversation and drafts it as a **zoomable design**. You start at one overview, click a system to see its components, click again for endpoints, screens and tables, and at the bottom you see the pseudocode. Guided journeys step through a flow and zoom to each step.
+An Agent Skill for Claude Code and Codex that designs an app with you in conversation and drafts it as a **zoomable design**. You start at one overview, click a system to see its components, click again for endpoints, screens and tables, and at the bottom you see the pseudocode. Guided journeys step through a flow and zoom to each step.
 
 The design is a folder of small YAML files that mirrors the node tree, so agents edit one small file at a time, even on big projects. A live preview reloads on every change.
 
 ## Install
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/fzavalia/fz-app-designer/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/fzavalia/fz-app-designer/main/install.sh | bash -s -- --target both
 ```
 
-- `… | bash -s -- --project` installs into `./.claude/skills` (one repo only).
-- `… | bash -s -- --ref v0.1.0` installs a tag or branch.
-- `… | bash -s -- --uninstall` removes it.
+Choose `--target claude` for Claude Code, `--target codex` for Codex, or `--target both` for both. The installer defaults to Claude Code when you omit `--target`.
 
-Requires Node.js 20+. Nothing else: the CLI is a single bundled file.
+For a dual install, the installer stages both copies before replacing either and restores the previous installs if a replacement fails.
 
-> The GitHub repo is not published yet. Until it is, install from a checkout:
-> `FZ_APP_DESIGNER_SRC=/path/to/fz-app-designer bash install.sh`
+| Host        | User install       | With `--project`   |
+| ----------- | ------------------ | ------------------ |
+| Claude Code | `~/.claude/skills` | `./.claude/skills` |
+| Codex       | `~/.agents/skills` | `./.agents/skills` |
+
+- Add `--project` and run the installer from the project root to install there.
+- Add `--ref v0.1.0` to install a tag or branch.
+- Add `--uninstall` with the same target and scope to remove the skill.
+- Use `--dir <skills-dir>` for a custom destination with a single target.
+
+Requires Node.js 20+. The CLI ships as a single bundled file.
+
+Until the GitHub repo is published, install from a checkout. Run this from your project folder with the path to the checkout:
+
+```bash
+FZ_APP_DESIGNER_SRC=/path/to/fz-app-designer bash /path/to/fz-app-designer/install.sh --target both
+```
 
 ## Use
 
-In Claude Code, in any project folder:
+Open Claude Code or Codex in the project you want to design and ask:
 
 > Design a todo app with a web UI, a REST API and Postgres
 
-Claude asks two or three questions and runs `init`. It starts the live preview and gives you its URL. It then drafts the overview and a key journey, and goes down one level at a time. Ask for changes in plain words, such as "add a refunds endpoint", "split the API into two services" or "show me the checkout journey". The preview follows each change.
+To invoke the skill directly, use `/fz-app-designer` in Claude Code or mention `$fz-app-designer` in the Codex CLI or IDE extension.
+
+The agent asks up to three questions and runs `init` for a new design. It starts the live preview and gives you its URL. It then drafts the overview and a key journey, and goes down one level at a time. Ask for changes in plain words, such as "add a refunds endpoint", "split the API into two services" or "show me the checkout journey". The preview follows each change.
 
 In the viewer:
 
@@ -53,7 +68,17 @@ If you are upgrading an existing design, move any `<id>.snippet.<lang>` files ou
 
 ## CLI
 
-The skill drives it, but you can run it yourself: `node ~/.claude/skills/fz-app-designer/bin/design.mjs <command>`
+You can run the CLI directly from any project folder. For a user install, run the command for your host.
+
+```bash
+# Claude Code
+node "$HOME/.claude/skills/fz-app-designer/bin/design.mjs" --help
+
+# Codex
+node "$HOME/.agents/skills/fz-app-designer/bin/design.mjs" --help
+```
+
+For a project install, run from the project root and use `./.claude/skills` or `./.agents/skills` in place of the user skills directory.
 
 | command                               |                                                 |
 | ------------------------------------- | ----------------------------------------------- |

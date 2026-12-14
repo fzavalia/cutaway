@@ -1,22 +1,24 @@
 #!/usr/bin/env bash
-# Install the fz-app-designer Claude skill.
+# Install the fz-app-designer skill for Claude Code, Codex, or both.
 #
-#   curl -fsSL https://raw.githubusercontent.com/fzavalia/fz-app-designer/main/install.sh | bash
-#   curl -fsSL …/install.sh | bash -s -- --project       # this repo only: ./.claude/skills
-#   curl -fsSL …/install.sh | bash -s -- --ref v0.1.0    # a tag or branch
-#   curl -fsSL …/install.sh | bash -s -- --uninstall
+#   curl -fsSL …/install.sh | bash -s -- --target both
+#   curl -fsSL …/install.sh | bash -s -- --target codex --project
+#   curl -fsSL …/install.sh | bash -s -- --target claude --ref v0.1.0
+#   curl -fsSL …/install.sh | bash -s -- --target both --uninstall
 #
 # Environment overrides:
 #   FZ_APP_DESIGNER_REPO=owner/repo     GitHub repo to download (default fzavalia/fz-app-designer)
 #   FZ_APP_DESIGNER_TARBALL=<url>       exact tarball URL (any curl URL, file:// included)
 #   FZ_APP_DESIGNER_SRC=<dir>           install from a local checkout, no download
-#   CLAUDE_SKILLS_DIR=<dir>             where skills live (default ~/.claude/skills)
+#   CLAUDE_SKILLS_DIR=<dir>             user-level Claude Code skills (default ~/.claude/skills)
 set -euo pipefail
 
 NAME=fz-app-designer
 REPO="${FZ_APP_DESIGNER_REPO:-fzavalia/fz-app-designer}"
 REF=main
-ROOT="${CLAUDE_SKILLS_DIR:-$HOME/.claude/skills}"
+TARGET=claude
+CUSTOM_ROOT=
+PROJECT=0
 UNINSTALL=0
 
 say() {
@@ -30,15 +32,29 @@ die() {
 
 while [ $# -gt 0 ]; do
   case "$1" in
+    --target)
+      case "${2:-}" in
+        claude|codex|both)
+          TARGET="$2"
+          ;;
+        *)
+          die "--target needs claude, codex, or both"
+          ;;
+      esac
+
+      shift
+      ;;
     --project)
-      ROOT="$PWD/.claude/skills"
+      PROJECT=1
+      CUSTOM_ROOT=
       ;;
     --dir)
-      if [ $# -lt 2 ]; then
+      if [ -z "${2:-}" ]; then
         die "--dir needs a path"
       fi
 
-      ROOT="$2"
+      CUSTOM_ROOT="$2"
+      PROJECT=0
       shift
       ;;
     --ref)
@@ -53,7 +69,8 @@ while [ $# -gt 0 ]; do
       UNINSTALL=1
       ;;
     -h|--help)
-      say "usage: install.sh [--project | --dir <skills-dir>] [--ref <tag|branch>] [--uninstall]"
+      say "usage: install.sh [--target claude|codex|both] [--project | --dir <skills-dir>] [--ref <tag|branch>] [--uninstall]"
+      say "The default target is claude. --dir overrides the path for a single target."
       exit 0
       ;;
     *)
@@ -64,19 +81,65 @@ while [ $# -gt 0 ]; do
   shift
 done
 
-DEST="$ROOT/$NAME"
+if [ -n "$CUSTOM_ROOT" ]; then
+  if [ "$TARGET" = both ]; then
+    die "--dir requires a single target"
+  fi
+
+  ROOTS=("$CUSTOM_ROOT")
+else
+  if [ "$PROJECT" = 1 ]; then
+    CLAUDE_ROOT="$PWD/.claude/skills"
+    CODEX_ROOT="$PWD/.agents/skills"
+  else
+    if [ "$TARGET" != codex ]; then
+      CLAUDE_ROOT="${CLAUDE_SKILLS_DIR:-${HOME:?HOME is required for a user install}/.claude/skills}"
+    fi
+
+    if [ "$TARGET" != claude ]; then
+      CODEX_ROOT="${HOME:?HOME is required for a user install}/.agents/skills"
+    fi
+  fi
+
+  case "$TARGET" in
+    claude)
+      ROOTS=("$CLAUDE_ROOT")
+      ;;
+    codex)
+      ROOTS=("$CODEX_ROOT")
+      ;;
+    both)
+      ROOTS=("$CLAUDE_ROOT" "$CODEX_ROOT")
+      ;;
+  esac
+fi
 
 if [ "$UNINSTALL" = 1 ]; then
-  if [ ! -d "$DEST" ]; then
-    die "not installed at $DEST"
+  INSTALLED=()
+
+  for ROOT in "${ROOTS[@]}"; do
+    DEST="$ROOT/$NAME"
+
+    if [ ! -e "$DEST" ] && [ ! -L "$DEST" ]; then
+      continue
+    fi
+
+    if [ ! -f "$DEST/SKILL.md" ]; then
+      die "$DEST does not look like this skill; not removing it"
+    fi
+
+    INSTALLED+=("$DEST")
+  done
+
+  if [ "${#INSTALLED[@]}" = 0 ]; then
+    die "$NAME is not installed for the selected target"
   fi
 
-  if [ ! -f "$DEST/SKILL.md" ]; then
-    die "$DEST does not look like this skill; not removing it"
-  fi
+  for DEST in "${INSTALLED[@]}"; do
+    rm -rf "$DEST"
+    say "✓ removed $DEST"
+  done
 
-  rm -rf "$DEST"
-  say "✓ removed $DEST"
   exit 0
 fi
 
@@ -91,8 +154,47 @@ if ! [ "$NODE_MAJOR" -ge 20 ]; then
 fi
 
 TMP="$(mktemp -d)"
+STAGES=()
+PROMOTING=0
+COMMITTED=0
 
-trap 'rm -rf "$TMP"' EXIT
+cleanup_install() {
+  local status="$1"
+  local index stage dest
+
+  for ((index = ${#STAGES[@]} - 1; index >= 0; index--)); do
+    stage="${STAGES[index]}"
+    dest="${stage%/*}/$NAME"
+
+    if [ "$PROMOTING" = 1 ] && [ "$COMMITTED" = 0 ]; then
+      # After staging completes, a missing candidate means it was promoted.
+      if [ ! -e "$stage/new" ] && ! mv -- "$dest" "$stage/new"; then
+        printf 'fz-app-designer install: could not move the new install at %s; staging kept at %s\n' "$dest" "$stage" >&2
+        status=1
+        continue
+      fi
+
+      if [ -e "$stage/old" ] || [ -L "$stage/old" ]; then
+        if [ -e "$dest" ] || [ -L "$dest" ] || ! mv -- "$stage/old" "$dest"; then
+          printf 'fz-app-designer install: could not restore %s; previous install kept at %s\n' "$dest" "$stage/old" >&2
+          status=1
+          continue
+        fi
+      fi
+    fi
+
+    if ! rm -rf -- "$stage"; then
+      status=1
+    fi
+  done
+
+  rm -rf -- "$TMP" || status=1
+  exit "$status"
+}
+
+trap 'cleanup_install "$?"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 if [ -n "${FZ_APP_DESIGNER_SRC:-}" ]; then
   if [ ! -f "$FZ_APP_DESIGNER_SRC/skill/SKILL.md" ]; then
@@ -127,27 +229,65 @@ if ! node "$TMP/skill/bin/design.mjs" --help >/dev/null; then
   die "the downloaded CLI does not run on $(node -v)"
 fi
 
-mkdir -p "$ROOT"
-NEW="$ROOT/.$NAME.new.$$"
-OLD="$ROOT/.$NAME.old.$$"
+# Stage every destination before moving any active installation.
+for ROOT in "${ROOTS[@]}"; do
+  if ! mkdir -p -- "$ROOT"; then
+    die "could not create skills directory $ROOT"
+  fi
 
-rm -rf "$NEW"
-mv "$TMP/skill" "$NEW"
+  if [ -n "${STAGES[0]:-}" ] && [ "$ROOT" -ef "${STAGES[0]}/.." ]; then
+    continue
+  fi
 
-if [ -e "$DEST" ]; then
-  mv "$DEST" "$OLD"
-fi
+  STAGE="$ROOT/.$NAME.install"
 
-mv "$NEW" "$DEST"
-rm -rf "$OLD"
+  if ! mkdir -- "$STAGE"; then
+    die "could not reserve staging directory $STAGE"
+  fi
 
-VERSION="$(cat "$DEST/VERSION" 2>/dev/null || echo '?')"
+  STAGES+=("$STAGE")
 
-say "✓ $NAME $VERSION installed to $DEST"
+  if ! cp -R -- "$TMP/skill" "$STAGE/new"; then
+    die "could not stage $ROOT/$NAME"
+  fi
+done
+
+PROMOTING=1
+
+for STAGE in "${STAGES[@]}"; do
+  DEST="${STAGE%/*}/$NAME"
+
+  if [ -e "$DEST" ] || [ -L "$DEST" ]; then
+    if ! mv -- "$DEST" "$STAGE/old"; then
+      die "could not move the existing install at $DEST"
+    fi
+  fi
+
+  if ! mv -- "$STAGE/new" "$DEST"; then
+    die "could not install to $DEST"
+  fi
+done
+
+COMMITTED=1
+
+for STAGE in "${STAGES[@]}"; do
+  DEST="${STAGE%/*}/$NAME"
+  VERSION="$(cat "$DEST/VERSION" 2>/dev/null || echo '?')"
+
+  say "✓ $NAME $VERSION installed to $DEST"
+  say "  CLI: node \"$DEST/bin/design.mjs\" --help"
+done
+
 say "  from $FROM"
 say ""
-say "Start Claude Code in a project folder and try:"
-say "  \"Design a todo app with a web UI, a REST API and Postgres\""
+
+if [ "$TARGET" != codex ]; then
+  say "Claude Code: /$NAME Design a todo app"
+fi
+
+if [ "$TARGET" != claude ]; then
+  say "Codex: \$$NAME Design a todo app"
+fi
+
 say ""
-say "The skill drafts the design in ./docs/design and"
-say "serves a live preview you can zoom into. CLI: node $DEST/bin/design.mjs --help"
+say "The skill drafts your design in ./docs/design and serves a live preview."

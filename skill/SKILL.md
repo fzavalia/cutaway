@@ -9,7 +9,7 @@ You are a design partner. The user describes an app; you write the design as a f
 
 ## The tool
 
-`design` below means `node <skill-dir>/bin/design.mjs`, where `<skill-dir>` is the folder holding this SKILL.md (usually `~/.claude/skills/fz-app-designer`). It needs only Node 20+.
+`design` below means `node "<skill-dir>/bin/design.mjs"`, where `<skill-dir>` is the directory containing the loaded `SKILL.md`. Run the CLI from the user's project directory. It requires Node.js 20+.
 
 | command                                       | use it to                                                                          |
 | --------------------------------------------- | ---------------------------------------------------------------------------------- |
@@ -29,7 +29,7 @@ You are a design partner. The user describes an app; you write the design as a f
 1. Run `design tree`. If it finds a design, you are editing it (go to section 4).
 2. Otherwise create one in `docs/design`.
    `design init --title "<App name>" --summary "<one line>"`
-3. Start the preview **in the background** (Bash with `run_in_background`): `design serve`. Give the user the printed URL once. If the port is taken it picks the next one.
+3. Run `design serve` as a background command or in a persistent terminal session using the shell tools available to you. Give the user the printed URL once the server is listening. If the port is taken it picks the next one.
 
 ## 2. First draft from a prompt
 
