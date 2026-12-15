@@ -11,7 +11,6 @@
     plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
     fit: '<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>',
     next: '<path d="M6 4l12 8-12 8z"/>',
-    stepInto: '<path d="M12 3v11m-5-5 5 5 5-5"/><circle cx="12" cy="19" r="1.5"/>',
     prev: '<path d="M18 4 6 12l12 8z"/>',
     zoom: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M11 8v6"/><path d="M8 11h6"/>',
     code: '<path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/>',
@@ -269,6 +268,7 @@
 
   const receiver = s => (s.back ? s.from : s.to)
   const sender = s => (s.back ? s.to : s.from)
+  const stepLabel = s => s.label || `${N.get(sender(s)).title} → ${N.get(receiver(s)).title}`
   const containsFocus = (scope, focus) => !scope || (!!focus && within(scope, focus))
 
   const sharedFocus = (from, to) => {
@@ -1709,20 +1709,27 @@
     goStop(stepEntry(step), prevStep)
   }
 
-  const forward = deep => {
+  const nextJourneyStop = () => {
     const stops = journeyStops.get(st.journey)
     const stop = activeStop()
     const nextStep = st.journey.steps[stop.step + 1]
-    let index = -1
 
-    if (deep && !stop.detail) {
-      index = st.stop + 1
-    } else if (nextStep) {
-      const detail = N.get(receiver(nextStep)).parent
-      const entry = sharedFocus(st.focus, detail)
-
-      index = stops.findIndex(candidate => candidate.step === stop.step + 1 && candidate.focus === entry)
+    if (!stop.detail) {
+      return stops.findIndex(candidate => candidate.step === stop.step && candidate.detail)
     }
+
+    if (!nextStep) {
+      return -1
+    }
+
+    const detail = N.get(receiver(nextStep)).parent
+    const entry = sharedFocus(st.focus, detail)
+
+    return stops.findIndex(candidate => candidate.step === stop.step + 1 && candidate.focus === entry)
+  }
+
+  const forward = () => {
+    const index = nextJourneyStop()
 
     if (index < 0) {
       return
@@ -1861,11 +1868,10 @@
 
     return `<div class="jhead"><button class="iconbtn" id="jclose" aria-label="Back to journeys">${ic('back')}</button><h3>${esc(j.title)}</h3></div>
             <ol class="steps">${j.steps
-              .map((s, i) => {
-                const label = s.label || `${N.get(sender(s)).title} → ${N.get(receiver(s)).title}`
-
-                return `<li><button class="step" data-step="${i}"${i === activeStop().step ? ' aria-current="step"' : ''}><span class="n">${i + 1}</span><span class="l">${esc(label)}</span></button></li>`
-              })
+              .map(
+                (s, i) =>
+                  `<li><button class="step" data-step="${i}"${i === activeStop().step ? ' aria-current="step"' : ''}><span class="n">${i + 1}</span><span class="l">${esc(stepLabel(s))}</span></button></li>`,
+              )
               .join('')}</ol>`
   }
 
@@ -1938,24 +1944,20 @@
 
     if (j) {
       const stop = activeStop()
-      const stops = journeyStops.get(j)
-      const s = activeStep()
-      const hasNext = stop.step < j.steps.length - 1
-      let view = ''
+      const caption = $('stepcaption')
+      const label = `Step ${stop.step + 1} of ${j.steps.length} - ${j.title}`
 
-      if (stop.overview || (!stop.detail && !stop.focus)) {
-        view = ' · Overview'
-      } else if (!stop.detail) {
-        view = ' · ' + N.get(stop.focus).title
-      } else if (!stop.entry || stops[forwardHistory.at(-1)?.stop]?.step === stop.step) {
-        view = ' · Detail'
+      $('prev').disabled = !forwardHistory.length && stop.step === 0
+      $('next').disabled = nextJourneyStop() < 0
+
+      if (caption.textContent !== label) {
+        caption.textContent = label
       }
 
-      $('jpos').innerHTML =
-        `<b>Step ${stop.step + 1} of ${j.steps.length}${esc(view)}</b><span>${esc(s.label || N.get(receiver(s)).title)}</span>`
-      $('prev').disabled = !forwardHistory.length && stop.step === 0
-      $('next').disabled = !hasNext
-      $('deepnext').disabled = stop.detail && !hasNext
+      $('steptitle').textContent = j.title
+      $('stepnote').textContent = stepLabel(activeStep())
+    } else {
+      $('stepdetails').open = false
     }
 
     paintZoom()
@@ -2151,11 +2153,7 @@
     }
 
     if (t.id === 'next') {
-      return forward(false)
-    }
-
-    if (t.id === 'deepnext') {
-      return forward(true)
+      return forward()
     }
   })
 
@@ -2173,6 +2171,13 @@
     }
 
     if (ev.metaKey || ev.ctrlKey || ev.altKey) {
+      return
+    }
+
+    if (ev.key === 'Escape' && $('stepdetails').open) {
+      ev.preventDefault()
+      $('stepdetails').open = false
+      $('stepdetails').querySelector('summary').focus()
       return
     }
 
@@ -2201,7 +2206,7 @@
     if (st.journey && (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft')) {
       ev.preventDefault()
       if (ev.key === 'ArrowRight') {
-        forward(false)
+        forward()
       } else {
         backStep()
       }

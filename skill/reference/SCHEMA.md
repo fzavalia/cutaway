@@ -100,7 +100,7 @@ steps:
 
 - Every step must match a declared relation `from → to`.
 - `back: true` marks a response: the arrow is drawn from `to` back to `from` on the same relation.
-- Each step highlights the arrow at the level holding the receiving node. Next opens the next step at its overview when available. Step into descends one level at a time to the diagram holding the receiver, then advances to the next step. Back retraces the views you visited with either forward button, or opens the previous step when there is no history.
+- Each step highlights the arrow at the level holding the receiving node. Next opens the current step’s receiver diagram if you are still at its overview or an intermediate view. From the receiver diagram, Next advances to the following step. Back retraces the views you visited with Next or opens the previous step when there is no history. The journey controls show the step count and journey title beside the buttons. Open the caption to read the full title and current step description.
 - Keep journeys to 6–9 steps.
 
 ## Links

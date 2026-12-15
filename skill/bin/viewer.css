@@ -901,7 +901,9 @@ main {
   left: 50%;
   bottom: 72px;
   transform: translateX(-50%);
-  display: grid;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   gap: 8px;
   padding: 16px;
   width: max-content;
@@ -915,37 +917,55 @@ main {
 .stepbar[hidden] {
   display: none;
 }
-.stepactions {
-  display: flex;
-  justify-content: center;
-  gap: 8px;
-}
-.stepactions .btn {
+.stepbar .btn {
+  flex-shrink: 0;
   width: 40px;
   padding: 0;
 }
-.stepbar p {
-  margin: 0;
+.stepdetails {
+  max-width: 15rem;
+}
+.stepdetails summary {
   display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  font-size: 13px;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  border-radius: 4px;
   color: var(--mute);
-  max-width: 300px;
+  cursor: pointer;
+  font-size: 13px;
+  list-style: none;
 }
-.stepbar p b {
-  max-width: 65%;
-  color: var(--ink);
+.stepdetails summary::-webkit-details-marker {
+  display: none;
+}
+.stepdetails[open] summary svg {
+  transform: rotate(-90deg);
+}
+.stepcaption {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stepinfo {
+  position: absolute;
+  inset-inline: 0;
+  bottom: calc(100% + 8px);
+  max-height: min(14rem, 38vh);
+  padding: 12px;
+  overflow: auto;
+  background: var(--panel);
+  border: 1px solid var(--line2);
+  border-radius: var(--r);
+  box-shadow: var(--sh);
+  overflow-wrap: anywhere;
+}
+.stepinfo p {
+  margin: 0;
+}
+.stepinfo .steptitle {
+  margin-bottom: 4px;
   font-weight: 700;
-  overflow-wrap: anywhere;
-  background: var(--selected-muted);
-  border: 1px solid var(--selected-line);
-  border-radius: 5px;
-  padding: 0 8px;
-}
-.stepbar p span {
-  min-width: 0;
-  overflow-wrap: anywhere;
 }
 .zoomctl {
   position: absolute;

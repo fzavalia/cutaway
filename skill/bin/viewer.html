@@ -62,13 +62,19 @@
       <section class="cwrap">
         <div id="stage" aria-live="polite"></div>
         <noscript><p class="empty">Enable JavaScript to explore the architecture map.</p></noscript>
-        <div class="stepbar" id="stepbar" hidden>
-          <div class="stepactions" role="group" aria-label="Journey navigation">
-            <button class="btn" id="prev" aria-label="Back" title="Back" data-ic="prev"></button>
-            <button class="btn primary" id="next" aria-label="Next" title="Next" data-ic="next"></button>
-            <button class="btn" id="deepnext" aria-label="Step into" title="Step into" data-ic="stepInto"></button>
-          </div>
-          <p id="jpos"></p>
+        <div class="stepbar" id="stepbar" role="group" aria-label="Journey navigation" hidden>
+          <button class="btn" id="prev" aria-label="Back" title="Back" data-ic="prev"></button>
+          <button class="btn primary" id="next" aria-label="Next" title="Next" data-ic="next"></button>
+          <details class="stepdetails" id="stepdetails">
+            <summary>
+              <span class="stepcaption" id="stepcaption" role="status"></span>
+              <i data-ic="chev"></i>
+            </summary>
+            <div class="stepinfo" role="group" aria-label="Journey step details" tabindex="0">
+              <p class="steptitle" id="steptitle"></p>
+              <p id="stepnote"></p>
+            </div>
+          </details>
         </div>
         <span class="hint" id="hint">Open a node. Press <kbd>Esc</kbd> to go up a level.</span>
         <div class="zoomctl" id="zoomctl" aria-label="Zoom">
