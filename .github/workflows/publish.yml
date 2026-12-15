@@ -1,4 +1,4 @@
-name: Deploy demo to GitHub Pages
+name: Publish
 
 on:
   push:
