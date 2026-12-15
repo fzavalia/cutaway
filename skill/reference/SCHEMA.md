@@ -101,13 +101,13 @@ steps:
 
 - Every step must match a declared relation `from → to`.
 - `back: true` marks a response: the arrow is drawn from `to` back to `from` on the same relation.
-- Each step zooms to the level holding its receiving node and highlights the arrow.
+- Each step highlights the arrow at the level holding the receiving node. A step can first stop at an overview when starting a journey across scopes or switching branches. Next advances from the overview to the detail view.
 - Keep journeys to 6–9 steps.
 
 ## Links
 
 - `#shop-api-createOrder` opens a node (dots become hyphens).
-- `#journey-checkout-3` opens a journey at step 3.
+- `#journey-checkout-3` opens the detail view for journey step 3. Add `-overview` to open its overview stop when one exists.
 - In the viewer, press `/` to jump to any node by title, id or summary.
 
 ## `check` rejects

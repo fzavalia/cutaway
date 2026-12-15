@@ -178,12 +178,12 @@
   // ── state + routing (#wallet-gateway, #journey-signIn-2) ──
   // zoom is the user's own zoom; fit (the default) instead shrinks each level to fit the window, down to
   // FIT_MIN; z is the zoom the current level is drawn at
-  const st = { focus: null, journey: null, step: 0, side: 'explore', zoom: 1, fit: true, z: 1 }
+  const st = { focus: null, journey: null, stop: 0, side: 'explore', zoom: 1, fit: true, z: 1 }
   const FIT_MIN = 0.75
 
   const hashFor = () =>
-    st.journey && st.focus === stepFocus()
-      ? `journey-${st.journey.id}-${st.step + 1}`
+    st.journey && st.focus === activeStop().focus
+      ? `journey-${st.journey.id}-${activeStop().step + 1}${activeStop().overview ? '-overview' : ''}`
       : (st.focus || '').replace(/\./g, '-')
 
   const decodeHash = () => {
@@ -196,14 +196,18 @@
 
   const readHash = () => {
     const h = decodeHash() ?? ''
-    const jm = h.match(/^journey-([A-Za-z0-9]+)-(\d+)$/)
+    const jm = h.match(/^journey-([A-Za-z0-9]+)-(\d+)(-overview)?$/)
     const j = jm && JOURNEYS.find(x => x.id === jm[1])
 
     if (j) {
       st.journey = j
       st.side = 'journeys'
-      st.step = Math.min(Math.max(+jm[2] - 1, 0), j.steps.length - 1)
-      st.focus = stepFocus()
+      const step = Math.min(Math.max(+jm[2] - 1, 0), j.steps.length - 1)
+      const stops = journeyStops.get(j)
+      const overview = jm[3] ? stops.findIndex(stop => stop.step === step && stop.overview) : -1
+
+      st.stop = overview >= 0 ? overview : stops.findIndex(stop => stop.step === step && !stop.overview)
+      st.focus = activeStop().focus
       return
     }
 
@@ -248,7 +252,42 @@
 
   const receiver = s => (s.back ? s.from : s.to)
   const sender = s => (s.back ? s.to : s.from)
-  const stepFocus = () => N.get(receiver(st.journey.steps[st.step])).parent
+  const containsFocus = (scope, focus) => !scope || (!!focus && within(scope, focus))
+
+  const sharedFocus = (from, to) => {
+    let shared = from
+
+    while (!containsFocus(shared, to)) {
+      shared = N.get(shared).parent
+    }
+
+    return shared
+  }
+
+  const journeyStops = new Map()
+
+  for (const journey of JOURNEYS) {
+    const stops = []
+    let previousFocus = null
+
+    for (const [step, relation] of journey.steps.entries()) {
+      const focus = N.get(receiver(relation)).parent
+      const from = step === 0 ? N.get(sender(relation)).parent : previousFocus
+      const shared = sharedFocus(from, focus)
+
+      if (shared !== focus && (step === 0 || shared !== from)) {
+        stops.push({ step, focus: shared, overview: true })
+      }
+
+      stops.push({ step, focus, overview: false })
+      previousFocus = focus
+    }
+
+    journeyStops.set(journey, stops)
+  }
+
+  const activeStop = () => journeyStops.get(st.journey)[st.stop]
+  const activeStep = () => st.journey && st.journey.steps[activeStop().step]
 
   // ── layout ────────────────────────────────────────────────
   const stage = document.getElementById('stage')
@@ -946,7 +985,7 @@
     <span class="k">${kindName(n)}${n.status === 'planned' ? ' (planned)' : ''}</span><b${n.title.length > 24 ? ' class="long"' : ''}>${esc(n.title).replace(/\//g, '/<wbr>')}</b>${sub}${badge}</button>`
   }
 
-  const renderGraph = (F, el) => {
+  const renderGraph = (F, el, step) => {
     const m = sceneModel(F)
     const W = el.clientWidth,
       H = el.clientHeight
@@ -979,9 +1018,6 @@
       z = Math.max(FIT_MIN, best)
     }
 
-    st.z = z
-
-    const step = st.journey && st.journey.steps[st.step]
     const hot = step && { a: repIn(sender(step), F), b: repIn(receiver(step), F) }
     const seen = new Set(m.edges.map(e => e.a + '>' + e.b))
     let svg = '',
@@ -1015,7 +1051,7 @@
     if (hot && hot.a && hot.b && hot.a !== hot.b && L.pos.get(hot.a) && L.pos.get(hot.b)) {
       const w = wire(L.pos.get(hot.a), L.pos.get(hot.b), 0)
 
-      hotSvg = `<path class="hot" d="${w.d}" marker-end="url(#ahh)"></path><circle class="hot" cx="${w.ax}" cy="${w.ay}" r="4"/>`
+      hotSvg = `<path class="hot" d="${w.d}" pathLength="1" marker-end="url(#ahh)"></path><circle class="hot" cx="${w.ax}" cy="${w.ay}" r="4"/>`
       const txt = short(step.label || '', 60)
       const size = [Math.min(260, txt.length * 6.7 + 20), txt.length > 34 ? 44 : 26]
       const xy = placeLabel(w, size, rects, taken, true) || [w.lx, w.ly - 16]
@@ -1135,6 +1171,8 @@
         sEl.style.webkitLineClamp = String(lines)
       }
     }
+
+    return z
   }
 
   // ── hover: light up one card's wires, dim the rest ────────
@@ -1279,8 +1317,8 @@
     }
   }
 
-  const render = (el, preservePan = false) => {
-    const leaf = st.focus && isLeaf(st.focus)
+  const render = (el, preservePan = false, focus = st.focus, step = activeStep()) => {
+    const leaf = focus && isLeaf(focus)
     const dragging = preservePan && pan?.el === el
     const offsetX = preservePan ? (el._offsetX ?? 0) : 0
     const offsetY = preservePan ? (el._offsetY ?? 0) : 0
@@ -1289,12 +1327,17 @@
       endPan()
     }
 
-    el.className = 'scene' + (leaf ? ' leaf' : ' pan') + (st.journey ? ' jbar' : '')
+    el.className = 'scene' + (leaf ? ' leaf' : ' pan') + (step ? ' jbar' : '')
 
     if (leaf) {
-      renderLeaf(st.focus, el)
+      renderLeaf(focus, el)
     } else if (el.clientWidth && el.clientHeight) {
-      renderGraph(st.focus, el)
+      const z = renderGraph(focus, el, step)
+
+      if (focus === st.focus) {
+        st.z = z
+      }
+
       el.scrollLeft = el._home.left + offsetX
       el.scrollTop = el._home.top + offsetY
       rememberPan(el)
@@ -1350,79 +1393,214 @@
     return `translate(${-r.x * sx}px,${-r.y * sy}px) scale(${sx},${sy})`
   }
 
-  const show = prevFocus => {
-    if (current && prevFocus === st.focus) {
-      render(current)
+  const makeScene = (focus, step, before = null) => {
+    const el = document.createElement('div')
+
+    el.addEventListener('scroll', () => rememberPan(el))
+    stage.insertBefore(el, before)
+    render(el, false, focus, step)
+
+    return el
+  }
+
+  const cameraAnimations = (old, next, from, to, direction) => {
+    const opts = { duration: 460, easing: 'cubic-bezier(.2,.7,.2,1)' }
+    const target =
+      direction !== 'exit' && direction !== 'fade' && to && (rectOf(old, to) || rectOf(old, repIn(to, from)))
+    const back =
+      !target &&
+      direction !== 'enter' &&
+      direction !== 'fade' &&
+      from &&
+      (rectOf(next, from) || rectOf(next, repIn(from, to)))
+
+    if (target || back) {
+      const entering = target ? into(target) : outOf(back)
+      const leaving = target ? outOf(target) : into(back)
+
+      return [
+        next.animate(
+          {
+            transform: [entering, 'none'],
+            opacity: [0, 1],
+          },
+          opts,
+        ),
+        old.animate(
+          {
+            transform: ['none', leaving],
+            opacity: [1, 0],
+          },
+          opts,
+        ),
+      ]
+    }
+
+    return [
+      old.animate(
+        { opacity: [1, 0] },
+        {
+          duration: 200,
+          fill: 'forwards',
+        },
+      ),
+      next.animate({ opacity: [0, 1] }, { duration: 260 }),
+    ]
+  }
+
+  const traverseAnimations = scene => {
+    const path = scene.querySelector('.wires path.hot')
+
+    if (path) {
+      return [
+        path.animate(
+          {
+            strokeDasharray: ['1', '1'],
+            strokeDashoffset: ['1', '0'],
+          },
+          {
+            duration: 320,
+            easing: 'ease-out',
+          },
+        ),
+      ]
+    }
+
+    const receiverCard = scene.querySelector('.box.ring')
+
+    if (receiverCard) {
+      return [
+        receiverCard.animate(
+          [
+            { boxShadow: '0 0 0 2px var(--focus)' },
+            { boxShadow: '0 0 0 7px var(--focus)' },
+            { boxShadow: '0 0 0 2px var(--focus)' },
+          ],
+          {
+            duration: 320,
+            easing: 'ease-in-out',
+          },
+        ),
+      ]
+    }
+
+    return []
+  }
+
+  let finishTransition = null
+
+  reduce.addEventListener('change', () => {
+    if (reduce.matches) {
+      finishTransition?.()
+    }
+  })
+
+  const runTransition = (next, temporary, sequence) => {
+    let animations = []
+
+    const finish = () => {
+      finishTransition = null
+
+      for (const animation of animations) {
+        animation.cancel()
+      }
+
+      for (const scene of temporary) {
+        scene.remove()
+      }
+
+      next.querySelector('.wires path.hot')?.style.removeProperty('visibility')
+      next.inert = false
+    }
+
+    const play = async leg => {
+      animations = leg
+      await Promise.allSettled(leg.map(animation => animation.finished))
+
+      return finishTransition === finish
+    }
+
+    for (const scene of temporary) {
+      scene.inert = true
+    }
+
+    finishTransition = finish
+    sequence(play).finally(() => {
+      if (finishTransition === finish) {
+        finish()
+      }
+    })
+  }
+
+  const show = (prevFocus, prevStep) => {
+    finishTransition?.()
+
+    const step = activeStep()
+    const journeyMove = prevStep !== undefined
+    const traverse =
+      journeyMove &&
+      (!prevStep ||
+        sender(prevStep) !== sender(step) ||
+        receiver(prevStep) !== receiver(step) ||
+        repIn(sender(prevStep), prevFocus) !== repIn(sender(step), st.focus) ||
+        repIn(receiver(prevStep), prevFocus) !== repIn(receiver(step), st.focus))
+    const animate = !reduce.matches && stage.clientWidth && stage.clientHeight
+    const old = current
+
+    if (old && prevFocus === st.focus) {
+      render(old)
       paintChrome()
+
+      if (animate && traverse) {
+        runTransition(old, [], play => play(traverseAnimations(old)))
+      }
+
       return
     }
 
-    const next = document.createElement('div')
-
-    next.addEventListener('scroll', () => rememberPan(next))
-    stage.appendChild(next)
-    render(next)
-
-    const old = current
+    const next = makeScene(st.focus, step)
 
     current = next
     paintChrome()
 
-    if (!old) {
-      return
-    }
+    if (!old || !animate) {
+      old?.remove()
+    } else if (journeyMove) {
+      const wire = traverse && next.querySelector('.wires path.hot')
+      let direction = 'fade'
 
-    if (reduce.matches) {
-      old.remove()
-      return
-    }
+      if (wire) {
+        wire.style.visibility = 'hidden'
+      }
 
-    const opts = { duration: 460, easing: 'cubic-bezier(.2,.7,.2,1)' }
+      if (containsFocus(prevFocus, st.focus)) {
+        direction = 'enter'
+      } else if (containsFocus(st.focus, prevFocus)) {
+        direction = 'exit'
+      }
 
-    // zooming in: the new focus (or the box standing for it) is visible in the old scene
-    const target = st.focus && (rectOf(old, st.focus) || rectOf(old, repIn(st.focus, prevFocus)))
-    const back = (prevFocus && rectOf(next, prevFocus)) || (prevFocus && rectOf(next, repIn(prevFocus, st.focus)))
-    let a
+      next.inert = true
+      runTransition(next, [old], async play => {
+        if (!(await play(cameraAnimations(old, next, prevFocus, st.focus, direction)))) {
+          return
+        }
 
-    if (target && st.focus !== prevFocus) {
-      next.animate(
-        [
-          { transform: into(target), opacity: 0 },
-          { transform: 'none', opacity: 1 },
-        ],
-        opts,
-      )
-      a = old.animate(
-        [
-          { transform: 'none', opacity: 1 },
-          { transform: outOf(target), opacity: 0 },
-        ],
-        opts,
-      )
-    } else if (back && st.focus !== prevFocus) {
-      next.animate(
-        [
-          { transform: outOf(back), opacity: 0 },
-          { transform: 'none', opacity: 1 },
-        ],
-        opts,
-      )
-      a = old.animate(
-        [
-          { transform: 'none', opacity: 1 },
-          { transform: into(back), opacity: 0 },
-        ],
-        opts,
-      )
+        old.remove()
+
+        if (wire) {
+          wire.style.removeProperty('visibility')
+        }
+
+        if (traverse) {
+          await play(traverseAnimations(next))
+        }
+      })
     } else {
-      a = old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200 })
-      next.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260 })
+      runTransition(next, [old], play => play(cameraAnimations(old, next, prevFocus, st.focus)))
     }
-
-    a.onfinish = () => old.remove()
   }
 
-  const go = focus => {
+  const go = (focus, prevStep) => {
     const prev = st.focus
 
     st.focus = focus
@@ -1433,19 +1611,34 @@
       history.replaceState(null, '', h ? '#' + h : location.pathname + location.search)
     }
 
-    show(prev)
+    show(prev, prevStep)
   }
 
-  const goStep = i => {
-    st.step = Math.min(Math.max(i, 0), st.journey.steps.length - 1)
-    go(stepFocus())
+  const goStop = (index, prevStep = activeStep()) => {
+    const stops = journeyStops.get(st.journey)
+
+    if (index < 0 || index >= stops.length) {
+      return
+    }
+
+    st.stop = index
+    go(activeStop().focus, prevStep)
+  }
+
+  const goStep = (step, prevStep = activeStep()) => {
+    goStop(
+      journeyStops.get(st.journey).findIndex(stop => stop.step === step),
+      prevStep,
+    )
   }
 
   const startJourney = (id, i) => {
+    const prevStep = activeStep()
+
     st.journey = JOURNEYS.find(j => j.id === id)
     st.side = 'journeys'
     saveView()
-    goStep(i || 0)
+    goStep(i || 0, prevStep)
   }
 
   const endJourney = () => {
@@ -1460,6 +1653,7 @@
       return
     }
 
+    finishTransition?.()
     st.fit = false
     st.zoom = Math.round(Math.min(2, Math.max(0.4, z)) * 1000) / 1000
 
@@ -1480,6 +1674,7 @@
       return
     }
 
+    finishTransition?.()
     st.fit = true
 
     if (current) {
@@ -1551,7 +1746,7 @@
               .map((s, i) => {
                 const label = s.label || `${N.get(sender(s)).title} → ${N.get(receiver(s)).title}`
 
-                return `<li><button class="step" data-step="${i}"${i === st.step ? ' aria-current="step"' : ''}><span class="n">${i + 1}</span><span class="l">${esc(label)}</span></button></li>`
+                return `<li><button class="step" data-step="${i}"${i === activeStop().step ? ' aria-current="step"' : ''}><span class="n">${i + 1}</span><span class="l">${esc(label)}</span></button></li>`
               })
               .join('')}</ol>`
   }
@@ -1624,12 +1819,16 @@
     $('hint').hidden = !!j || !!(st.focus && isLeaf(st.focus))
 
     if (j) {
-      const s = j.steps[st.step]
+      const stop = activeStop()
+      const stops = journeyStops.get(j)
+      const s = activeStep()
+      const split = stop.overview || stops[st.stop - 1]?.step === stop.step
+      const view = split ? (stop.overview ? ' · Overview' : ' · Detail') : ''
 
       $('jpos').innerHTML =
-        `<b>Step ${st.step + 1} of ${j.steps.length}</b><span>${esc(s.label || N.get(receiver(s)).title)}</span>`
-      $('prev').disabled = st.step === 0
-      $('next').disabled = st.step === j.steps.length - 1
+        `<b>Step ${stop.step + 1} of ${j.steps.length}${view}</b><span>${esc(s.label || N.get(receiver(s)).title)}</span>`
+      $('prev').disabled = st.stop === 0
+      $('next').disabled = st.stop === stops.length - 1
     }
 
     paintZoom()
@@ -1821,11 +2020,11 @@
     }
 
     if (t.id === 'prev') {
-      return goStep(st.step - 1)
+      return goStop(st.stop - 1)
     }
 
     if (t.id === 'next') {
-      return goStep(st.step + 1)
+      return goStop(st.stop + 1)
     }
   })
 
@@ -1870,7 +2069,7 @@
 
     if (st.journey && (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft')) {
       ev.preventDefault()
-      goStep(st.step + (ev.key === 'ArrowRight' ? 1 : -1))
+      goStop(st.stop + (ev.key === 'ArrowRight' ? 1 : -1))
       return
     }
 
@@ -1962,9 +2161,10 @@
 
   addEventListener('hashchange', () => {
     const prev = st.focus
+    const prevStep = activeStep()
 
     readHash()
-    show(prev)
+    show(prev, st.journey ? prevStep : undefined)
   })
 
   let rt = 0
@@ -1973,12 +2173,18 @@
     clearTimeout(rt)
 
     if (!stage.getClientRects().length) {
+      finishTransition?.()
       findDlg.close()
       return
     }
 
     rt = setTimeout(() => {
       if (current) {
+        if (finishTransition && hasRenderedSize(current)) {
+          return
+        }
+
+        finishTransition?.()
         render(current, true)
       }
 
