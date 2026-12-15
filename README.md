@@ -11,7 +11,7 @@ Cutaway is a coding agent skill that turns app ideas into a YAML design you can 
 Run from your project root with Node.js 22.20.0 or later.
 
 ```bash
-npx skills add https://github.com/fzavalia/cutaway/tree/main/skill
+npx skills add fzavalia/cutaway
 ```
 
 ## Use
