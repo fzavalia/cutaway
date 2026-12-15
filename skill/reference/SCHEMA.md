@@ -1,6 +1,6 @@
 # Design folder format
 
-A design is a folder. **Folders mirror the node tree**: node `wallet.gateway.rpcConnect` is the file `nodes/wallet/gateway/rpcConnect.yaml`. The viewer derives every zoom level from that nesting, so nothing is wired by hand.
+A design is a folder. Its `nodes` directory mirrors the node tree. For example, the node `store.cart.checkout` lives at `nodes/store/cart/checkout.yaml`. The viewer uses that folder structure to determine what appears at each zoom level.
 
 ```
 docs/design/
