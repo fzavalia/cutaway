@@ -20,19 +20,13 @@ To explore the same design, run `node skill/bin/design.mjs serve docs/design` fr
 
 ## Install
 
-`npx skills` requires Node.js 22.20.0 or later.
+With Node.js 22.20.0 or later, run this from your project root to install Cutaway from GitHub for Codex and Claude Code.
 
 ```bash
 npx skills add https://github.com/fzavalia/cutaway/tree/main/skill -a codex claude-code
 ```
 
-Run this from your project root. Add `-g` to install for your user account. Pass just `-a codex` or `-a claude-code` to target one agent.
-
-If GitHub access is unavailable, install from a local checkout using its absolute path:
-
-```bash
-npx skills add /path/to/cutaway/skill -a codex claude-code
-```
+Add `-g` to install for your user account. Pass just `-a codex` or `-a claude-code` to target one agent.
 
 For updates, removal, and other options, see the [Skills CLI reference](https://github.com/vercel-labs/skills/blob/main/docs/commands.md).
 
@@ -69,8 +63,6 @@ docs/design/
 ```
 
 Full format: [`skill/reference/SCHEMA.md`](skill/reference/SCHEMA.md).
-
-If you are upgrading an existing design, move any `<id>.snippet.<lang>` files outside the design folder and remove any inline `code.snippet` fields. For nodes that still need pseudocode, write it in `<id>.pseudo` next to the node YAML or in `code.pseudo` for an inline child. Run `design check` afterward.
 
 ## CLI
 

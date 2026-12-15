@@ -1,5 +1,3 @@
 kind: external
 title: GitHub
-summary: Hosts the repository that the Skills CLI installs from
-description: The repository is private. The Skills CLI can also install from a local checkout.
-status: planned
+summary: Hosts the public Cutaway repository that the Skills CLI installs from
