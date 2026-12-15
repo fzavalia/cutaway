@@ -1,6 +1,0 @@
-kind: component
-title: Live preview
-summary: Shows the design as clickable diagrams and guided tours
-description: Click a card to see how it works, or follow a guided tour to see how the pieces fit together. The preview updates when the agent saves changes.
-relations:
-  - { to: designFolder, kind: reads, label: shows the saved design }

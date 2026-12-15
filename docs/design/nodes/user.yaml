@@ -1,0 +1,7 @@
+kind: actor
+title: User
+summary: Manages a personal todo list
+description: |
+  Uses one list without signing in.
+relations:
+  - { to: frontend.todoList, kind: interacts, label: 'Manages todos' }

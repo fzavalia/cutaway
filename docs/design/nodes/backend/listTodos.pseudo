@@ -1,0 +1,2 @@
+Read all todos ordered by created_at descending, then id descending
+Return 200 with the JSON array

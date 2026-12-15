@@ -1,0 +1,25 @@
+On load:
+    Keep Add disabled and show loading while fetching GET /todos
+    If the request fails:
+        Show a load error and offer Retry
+    Otherwise:
+        Render the returned list or an empty state, then enable Add
+
+On Add:
+    Trim the title and show a field error if it is blank
+    Otherwise send POST /todos with the title
+    On success insert the returned todo in order and clear the title field
+
+On checkbox change:
+    Capture the desired checked value
+    Restore the checkbox to the last confirmed value
+    Send PATCH /todos/:id with the desired completed value
+    On success replace the row with the returned todo
+
+On Delete:
+    Send DELETE /todos/:id
+    On success remove that row and show the empty state if needed
+
+While a mutation is pending, disable its controls
+If a mutation fails, keep the previous list and show the error
+Re-enable controls after the request settles

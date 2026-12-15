@@ -8,15 +8,15 @@ The design is a folder of small YAML files that mirrors the node tree, so agents
 
 ## Live preview
 
-The overview shows how a developer and a coding agent turn an app idea into design files and a live preview.
+The sample todo app shows how a browser frontend calls a REST API and stores tasks in PostgreSQL.
 
-![Cutaway overview showing the developer, coding agent, Cutaway, and design files](docs/images/design-overview.png)
+![Todo app overview showing the user, frontend, backend, and database](docs/images/design-overview.png)
 
-The “From an app idea to a live preview” journey follows the developer from their first prompt to exploring the design. At step 3, it zooms into Cutaway as the coding agent starts the preview.
+The guided journey follows a new todo from form submission to storage and back to the list. At step 3, it highlights the backend writing to the todos table.
 
-![Step 3 of the guided tour showing the coding agent starting the live preview](docs/images/design-journey.png)
+![Step 3 of Add a todo showing the backend inserting the task into PostgreSQL](docs/images/design-journey.png)
 
-To explore the same design, run `node skill/bin/design.mjs serve docs/design` from the repository root and open the URL it prints.
+To explore the sample, run `node skill/bin/design.mjs serve docs/design` from the repository root and open the URL it prints.
 
 ## Install
 
@@ -46,18 +46,17 @@ In the viewer:
 - the sidebar's **Explore** tab is an outline of every node; `/` jumps to any node;
 - the **Journeys** tab runs a guided tour, with Previous/Next step or `←`/`→` to step through it;
 - `+`/`-`/`0` (or pinch) zoom the canvas;
-- every view has a link (`#shop-api-createOrder`, `#journey-checkout-3`).
+- every view has a link (`#backend-createTodo`, `#journey-addTodo-3`).
 
 ## The design folder
 
 ```
 docs/design/
   app.yaml                      title, summary, order
-  nodes/shop.yaml               node "shop"
-  nodes/shop/api.yaml           node "shop.api" (nesting = zoom levels)
-  nodes/shop/api/createOrder.yaml
-  nodes/shop/api/createOrder.pseudo        Pseudocode
-  journeys/checkout.yaml
+  nodes/backend.yaml            node "backend"
+  nodes/backend/createTodo.yaml node "backend.createTodo" (nesting = zoom levels)
+  nodes/backend/createTodo.pseudo         Pseudocode
+  journeys/addTodo.yaml
 ```
 
 Full format: [`skill/reference/SCHEMA.md`](skill/reference/SCHEMA.md).

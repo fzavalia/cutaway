@@ -1,0 +1,8 @@
+If the id is not a UUID:
+    Return 400
+
+Delete the todo with the supplied id
+If no row matched:
+    Return 404
+
+Return 204 with an empty body

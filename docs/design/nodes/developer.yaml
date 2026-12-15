@@ -1,6 +1,0 @@
-kind: actor
-title: Developer
-summary: Describes the app and explores the design
-relations:
-  - { to: agent, kind: interacts, label: describes the app }
-  - { to: skill.viewer, kind: interacts, label: explores the design }

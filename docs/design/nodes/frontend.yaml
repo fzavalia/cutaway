@@ -1,0 +1,7 @@
+kind: component
+title: Frontend
+summary: Shows the todo list in the browser
+description: |
+  A single screen calls the JSON API and reflects changes after confirmation.
+tech: HTML, CSS, JavaScript
+status: planned

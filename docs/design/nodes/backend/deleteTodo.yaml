@@ -1,0 +1,8 @@
+kind: endpoint
+title: DELETE /todos/:id
+summary: Removes a todo
+description: |
+  Deletes the row identified by the request path.
+status: planned
+relations:
+  - { to: database.todos, kind: writes, label: 'DELETE todo' }

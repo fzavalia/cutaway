@@ -1,0 +1,7 @@
+kind: component
+title: Backend
+summary: Serves the todo REST API
+description: |
+  Validates requests and uses parameterized queries. Returns 500 when a database operation fails.
+tech: Node.js
+status: planned

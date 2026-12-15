@@ -1,0 +1,9 @@
+title: Add a todo
+actor: user
+steps:
+  - { from: user, to: frontend.todoList, label: Enter a title and click Add }
+  - { from: frontend.todoList, to: backend.createTodo, label: POST /todos }
+  - { from: backend.createTodo, to: database.todos, label: Insert an incomplete todo }
+  - { from: backend.createTodo, to: database.todos, label: Return the stored todo, back: true }
+  - { from: frontend.todoList, to: backend.createTodo, label: Return 201 with the todo, back: true }
+  - { from: user, to: frontend.todoList, label: See the new task in the list, back: true }

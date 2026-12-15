@@ -1,4 +1,0 @@
-kind: system
-title: Cutaway
-summary: Helps the coding agent draft a design and show it in a live preview
-description: The skill guides the agent through drafting the design. Its CLI checks the design files and builds or serves the preview.

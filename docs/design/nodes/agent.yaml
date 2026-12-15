@@ -1,6 +1,0 @@
-kind: actor
-title: Coding agent
-summary: Turns the conversation into a design and applies changes
-relations:
-  - { to: designFolder, kind: writes, label: drafts and updates the design }
-  - { to: skill.viewer, kind: uses, label: starts the live preview }

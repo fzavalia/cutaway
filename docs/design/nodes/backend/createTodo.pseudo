@@ -1,0 +1,10 @@
+Read the title from the JSON request
+If the title is missing or is not a string:
+    Return 400
+
+Trim the title
+If the resulting title is empty:
+    Return 400
+
+Insert the title and use the database defaults
+Return 201 with the inserted todo

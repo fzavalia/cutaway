@@ -1,0 +1,8 @@
+kind: endpoint
+title: POST /todos
+summary: Adds an incomplete todo
+description: |
+  Accepts a JSON object with a title and returns the stored todo.
+status: planned
+relations:
+  - { to: database.todos, kind: writes, label: 'INSERT todo' }
