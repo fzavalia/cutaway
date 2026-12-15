@@ -2,6 +2,8 @@
 
 Cutaway is a coding agent skill that turns app ideas into a YAML design you can explore in a live browser preview. Start with a system overview, zoom into screens and API endpoints, and follow user journeys to see how the pieces interact. As your design evolves, the preview reloads when the YAML files change.
 
+[Open the interactive demo](https://fzavalia.github.io/cutaway/)
+
 ![Todo app overview showing the user, frontend, backend, and database](docs/images/design-overview.png)
 
 ![Step 3 of Add a todo showing the backend inserting the task into PostgreSQL](docs/images/design-journey.png)
