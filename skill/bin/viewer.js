@@ -215,7 +215,7 @@
   }
 
   // zoom and sidebar tab survive a reload (design serve reloads on every save); per browser tab, best effort
-  const VIEW_KEY = 'fz-app-designer:view'
+  const VIEW_KEY = 'cutaway:view'
 
   const saveView = () => {
     try {
