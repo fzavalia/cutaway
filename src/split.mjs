@@ -85,7 +85,7 @@ export function writeSharded(design, outDir) {
     const base = join('nodes', ...path)
     const o = {}
 
-    for (const k of ['kind', 'title', 'summary', 'tech', 'status', 'description']) {
+    for (const k of ['kind', 'title', 'summary', 'tech', 'description']) {
       if (n[k] !== undefined) {
         o[k] = n[k]
       }

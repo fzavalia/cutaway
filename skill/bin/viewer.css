@@ -330,11 +330,6 @@ kbd {
   white-space: nowrap;
   flex: none;
 }
-.chip.plan {
-  border-style: dashed;
-  color: var(--accent);
-  border-color: var(--accent);
-}
 .dot {
   display: inline-block;
   width: 6px;
@@ -838,9 +833,6 @@ main {
   -webkit-line-clamp: 2;
   font-size: 16px;
 }
-.box.planned .k {
-  font-size: 11px;
-}
 .box .s {
   font-size: 13px;
   line-height: 1.4;
@@ -878,9 +870,6 @@ main {
 .box.ctx:hover {
   opacity: 1;
 }
-.box.planned {
-  border-style: dashed;
-}
 .box.from {
   border-color: var(--accent);
   opacity: 1;
@@ -913,7 +902,6 @@ main {
   bottom: 72px;
   transform: translateX(-50%);
   display: grid;
-  grid-template-columns: auto auto;
   gap: 8px;
   padding: 16px;
   width: max-content;
@@ -927,11 +915,16 @@ main {
 .stepbar[hidden] {
   display: none;
 }
-.stepbar .btn {
-  min-width: 140px;
+.stepactions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.stepactions .btn {
+  width: 40px;
+  padding: 0;
 }
 .stepbar p {
-  grid-column: 1 / -1;
   margin: 0;
   display: flex;
   align-items: flex-start;
@@ -941,10 +934,10 @@ main {
   max-width: 300px;
 }
 .stepbar p b {
-  flex-shrink: 0;
+  max-width: 65%;
   color: var(--ink);
   font-weight: 700;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   background: var(--selected-muted);
   border: 1px solid var(--selected-line);
   border-radius: 5px;

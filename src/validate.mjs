@@ -79,10 +79,6 @@ export function validate(design, loc) {
         errors.push(at(f, `${fullId}: missing summary`))
       }
 
-      if (n.status !== undefined && !['planned', 'deprecated'].includes(n.status)) {
-        errors.push(at(f, `${fullId}: status must be planned|deprecated`))
-      }
-
       const isLeaf = !n.children?.length
 
       if (isLeaf && NEEDS_CODE.includes(n.kind) && !n.code?.pseudo) {

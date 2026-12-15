@@ -3,6 +3,5 @@ title: GET /todos
 summary: Lists todos newest first
 description: |
   Returns a JSON array, including an empty array when the list is empty.
-status: planned
 relations:
   - { to: database.todos, kind: reads, label: 'SELECT todos' }

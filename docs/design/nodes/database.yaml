@@ -4,4 +4,3 @@ summary: Persists todos across page reloads
 description: |
   One PostgreSQL database holds the personal list.
 tech: PostgreSQL
-status: planned

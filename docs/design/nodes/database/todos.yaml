@@ -6,4 +6,3 @@ description: |
   - `title`: Non-null text. The backend trims it and rejects blank titles.
   - `completed`: Non-null boolean, defaults to false.
   - `created_at`: Non-null timestamp with time zone, defaults to the insertion time.
-status: planned

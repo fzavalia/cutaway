@@ -35,7 +35,7 @@ You are a design partner. The user describes an app; you write the design as a f
 
 Aim for something clickable in your first reply, then deepen level by level.
 
-1. **Ask at most 2–3 questions** whose answers change the structure (who uses it, what it stores, which external services, sync vs async). If the user says "just go", assume, mark the node `status: planned`, and list your assumptions in the reply.
+1. **Ask at most 2–3 questions** whose answers change the structure (who uses it, what it stores, which external services, sync vs async). If the user says "just go", make reasonable assumptions and list them in the reply.
 2. **Overview** (the entry point): actors, our systems, external services. 3–8 boxes, relations between them.
 3. **One or two key journeys** (6–9 steps each). Writing them forces the right relations to exist.
 4. **Zoom one level at a time**: systems → components → endpoints / ui screens / workflows / tables → code. Every leaf endpoint, ui, workflow and template gets pseudocode.
@@ -50,8 +50,7 @@ Aim for something clickable in your first reply, then deepen level by level.
 5. **Journeys are short** (6–9 steps). Response and event details belong in the endpoint's pseudocode. Every step needs a declared relation `from → to`; a response is `back: true` on the same pair.
 6. **Code level**: generate only plain-text pseudocode for the design. Always include it on leaf endpoint, ui, workflow and template nodes. If you are not sure an API shape is right, say "Illustrative" in the description.
 7. **Text on every node**: `title`, a one-line `summary` (shown on the box), `description` for detail, `tech` when known.
-8. **Status**: `planned` for designed-but-not-built and for your assumptions; `deprecated` for things being removed. Never silently delete something the user may want: ask.
-9. **Ids** are camelCase and stable. They become file names and URLs, so renaming is a move (see section 5).
+8. **Ids** are camelCase and stable. They become file names and URLs, so renaming is a move (see section 5).
 
 ## 4. Changing an existing design
 
@@ -72,7 +71,7 @@ Aim for something clickable in your first reply, then deepen level by level.
 ## 6. Avoid
 
 - Prose specs instead of the design. Prose goes in `description`.
-- Inventing technologies or decisions: mark `planned` and flag them.
+- Flag assumptions about technologies or design decisions.
 - Large restructures without first showing the user the proposed changes.
 - Editing `dist/index.html`: it is generated.
 - Asking the user to run commands you can run yourself.

@@ -3,7 +3,6 @@ title: Todo list
 summary: Add, complete, reopen, and delete tasks
 description: |
   Shows a title field and an Add button, plus a checkbox and Delete button on each row.
-status: planned
 relations:
   - { to: backend.listTodos, kind: calls, label: 'GET /todos' }
   - { to: backend.createTodo, kind: calls, label: 'POST /todos' }

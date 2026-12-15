@@ -20,7 +20,6 @@ const NODE_KEYS = [
   'summary',
   'description',
   'tech',
-  'status',
   'order',
   'children',
   'relations',
@@ -114,7 +113,7 @@ function makeCtx(root) {
 
     const out = { id }
 
-    for (const k of ['kind', 'title', 'summary', 'description', 'tech', 'status']) {
+    for (const k of ['kind', 'title', 'summary', 'description', 'tech']) {
       if (raw[k] !== undefined) {
         out[k] = raw[k]
       }

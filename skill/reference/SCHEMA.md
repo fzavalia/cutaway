@@ -43,7 +43,6 @@ summary: Creates a pending order # required, one line, shown on the box
 description: | # optional markdown: paragraphs, - lists, `code`, **bold**
   Validates the cart and inserts a **pending** order.
 tech: Node.js, Fastify # optional
-status: planned # optional: planned | deprecated  (dashed border, chip)
 order: [validate, insert] # optional: pins the grid order of this node's children (omit it: arranged by their wires)
 relations: # this node's OUTGOING edges
   - { to: shop.db.orders, kind: writes, label: INSERT pending order }
@@ -101,13 +100,13 @@ steps:
 
 - Every step must match a declared relation `from → to`.
 - `back: true` marks a response: the arrow is drawn from `to` back to `from` on the same relation.
-- Each step highlights the arrow at the level holding the receiving node. A step can first stop at an overview when starting a journey across scopes or switching branches. Next advances from the overview to the detail view.
+- Each step highlights the arrow at the level holding the receiving node. Next opens the next step at its overview when available. Step into descends one level at a time to the diagram holding the receiver, then advances to the next step. Back retraces the views you visited with either forward button, or opens the previous step when there is no history.
 - Keep journeys to 6–9 steps.
 
 ## Links
 
 - `#shop-api-createOrder` opens a node (dots become hyphens).
-- `#journey-checkout-3` opens the detail view for journey step 3. Add `-overview` to open its overview stop when one exists.
+- `#journey-checkout-3` opens the detail view for journey step 3. Add `-overview` to open its overview stop when one exists. Add `-at-<node>` to open an intermediate view, with dots in the node ID written as hyphens.
 - In the viewer, press `/` to jump to any node by title, id or summary.
 
 ## `check` rejects

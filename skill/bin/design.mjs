@@ -7388,7 +7388,6 @@ var NODE_KEYS = [
   "summary",
   "description",
   "tech",
-  "status",
   "order",
   "children",
   "relations",
@@ -7461,7 +7460,7 @@ function makeCtx(root) {
       loc.nodes.set(fullId, file);
     }
     const out = { id };
-    for (const k of ["kind", "title", "summary", "description", "tech", "status"]) {
+    for (const k of ["kind", "title", "summary", "description", "tech"]) {
       if (raw[k] !== void 0) {
         out[k] = raw[k];
       }
@@ -7770,9 +7769,6 @@ function validate(design, loc) {
       if (!n.summary) {
         errors.push(at(f, `${fullId}: missing summary`));
       }
-      if (n.status !== void 0 && !["planned", "deprecated"].includes(n.status)) {
-        errors.push(at(f, `${fullId}: status must be planned|deprecated`));
-      }
       const isLeaf = !n.children?.length;
       if (isLeaf && NEEDS_CODE.includes(n.kind) && !n.code?.pseudo) {
         errors.push(
@@ -8031,7 +8027,7 @@ function writeSharded(design, outDir) {
     const fullId = path.join(".");
     const base = join3("nodes", ...path);
     const o = {};
-    for (const k of ["kind", "title", "summary", "tech", "status", "description"]) {
+    for (const k of ["kind", "title", "summary", "tech", "description"]) {
       if (n[k] !== void 0) {
         o[k] = n[k];
       }
@@ -8240,8 +8236,7 @@ var cmds = {
             id: "app",
             kind: "system",
             title,
-            summary: "The app we are designing",
-            status: "planned"
+            summary: "The app we are designing"
           }
         ],
         relations: [
@@ -8304,7 +8299,7 @@ var cmds = {
         if (inScope && rel < depth) {
           const kids = n.children?.length ? `  ${n.children.length} inside` : n.code ? "  code" : "";
           lines.push(
-            `${"  ".repeat(Math.max(rel, 0))}${id}  [${n.kind}${n.status ? ", " + n.status : ""}] ${n.title}${kids}  \u2014 ${l.loc.nodes.get(id)}`
+            `${"  ".repeat(Math.max(rel, 0))}${id}  [${n.kind}] ${n.title}${kids}  \u2014 ${l.loc.nodes.get(id)}`
           );
         }
         if (inScope || onPath) {
@@ -8377,7 +8372,7 @@ actor: ${j.actor}` : ""}`);
     const file = l.loc.nodes.get(id);
     const pseudoFile = l.loc.pseudocode.get(id);
     const code = pseudoFile ?? (typeof n.code?.pseudo === "string" ? "inline" : null);
-    console.log(`${id}  [${n.kind}${n.status ? ", " + n.status : ""}] ${n.title}`);
+    console.log(`${id}  [${n.kind}] ${n.title}`);
     console.log(`file: ${file}${code ? `
 code: ${code}` : ""}`);
     console.log(`summary: ${n.summary ?? ""}${n.tech ? `

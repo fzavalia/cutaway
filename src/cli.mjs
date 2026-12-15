@@ -106,7 +106,6 @@ const cmds = {
             kind: 'system',
             title,
             summary: 'The app we are designing',
-            status: 'planned',
           },
         ],
         relations: [
@@ -185,7 +184,7 @@ const cmds = {
           const kids = n.children?.length ? `  ${n.children.length} inside` : n.code ? '  code' : ''
 
           lines.push(
-            `${'  '.repeat(Math.max(rel, 0))}${id}  [${n.kind}${n.status ? ', ' + n.status : ''}] ${n.title}${kids}  — ${l.loc.nodes.get(id)}`,
+            `${'  '.repeat(Math.max(rel, 0))}${id}  [${n.kind}] ${n.title}${kids}  — ${l.loc.nodes.get(id)}`,
           )
         }
 
@@ -280,7 +279,7 @@ const cmds = {
     const pseudoFile = l.loc.pseudocode.get(id)
     const code = pseudoFile ?? (typeof n.code?.pseudo === 'string' ? 'inline' : null)
 
-    console.log(`${id}  [${n.kind}${n.status ? ', ' + n.status : ''}] ${n.title}`)
+    console.log(`${id}  [${n.kind}] ${n.title}`)
     console.log(`file: ${file}${code ? `\ncode: ${code}` : ''}`)
     console.log(`summary: ${n.summary ?? ''}${n.tech ? `\ntech: ${n.tech}` : ''}`)
     console.log(

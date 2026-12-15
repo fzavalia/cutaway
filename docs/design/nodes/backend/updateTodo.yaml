@@ -3,6 +3,5 @@ title: PATCH /todos/:id
 summary: Completes or reopens a todo
 description: |
   Accepts a JSON object with a boolean completed field and returns the updated todo.
-status: planned
 relations:
   - { to: database.todos, kind: writes, label: 'UPDATE completion' }

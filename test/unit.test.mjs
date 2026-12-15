@@ -245,6 +245,7 @@ test('unknown key, stray file, folder without yaml, sidecar without yaml', () =>
   const dir = fixture()
 
   edit(dir, 'nodes/user.yaml', s => s.replace('summary:', 'sumary:'))
+  edit(dir, 'nodes/api.yaml', s => s + '\nstatus: planned\n')
   writeFileSync(join(dir, 'nodes/api/notes.md'), 'hi')
   mkdirSync(join(dir, 'nodes/ghost'))
   writeFileSync(join(dir, 'nodes/api/gone.pseudo'), 'x')
@@ -252,6 +253,7 @@ test('unknown key, stray file, folder without yaml, sidecar without yaml', () =>
   const errs = errorsOf(dir)
 
   has(errs, 'nodes/user.yaml', 'unknown key "sumary"')
+  has(errs, 'nodes/api.yaml', 'unknown key "status"')
   has(errs, 'nodes/api/notes.md', 'unexpected file')
   has(errs, 'nodes/ghost/', 'no matching ghost.yaml')
   has(errs, 'nodes/api/gone.pseudo', 'sidecar with no gone.yaml')
@@ -482,7 +484,7 @@ test('bundled CLI works from a copy with no node_modules', () => {
   assert.match(html, /<style>\s*:root\s*\{/)
   assert.match(html, /<script>\s*\{\s*const D = \{[^\n]*"title":"Todo app"/)
   assert.doesNotMatch(html, /(?:href|src)="viewer\.(?:css|js)"|new EventSource/)
-  assert.match(run('tree'), /app {2}\[system, planned\] Todo app {2}— nodes\/app\.yaml/)
+  assert.match(run('tree'), /app {2}\[system\] Todo app {2}— nodes\/app\.yaml/)
   assert.match(run('show', 'app'), /in:\n {2}interacts ← user/)
 
   const bad = spawnSync(process.execPath, [join(skill, 'bin/design.mjs'), 'show', 'nope'], {
