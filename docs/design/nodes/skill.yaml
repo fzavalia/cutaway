@@ -1,5 +1,4 @@
 kind: system
 title: Cutaway
-summary: Shared instructions, CLI and viewer installed in each selected agent's skills directory
-description: Needs only Node 20+. The CLI is one bundled file and the viewer is one HTML file with no framework.
-tech: Node.js 20+, vanilla JS
+summary: Helps the coding agent draft a design and show it in a live preview
+description: The skill guides the agent through drafting the design. Its CLI checks the design files and builds or serves the preview.

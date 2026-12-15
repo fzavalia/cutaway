@@ -1,6 +1,0 @@
-kind: external
-title: Web browser
-summary: Shows the live preview or the shared dist/index.html
-relations:
-  - { to: skill.cli, kind: calls, label: live preview on localhost }
-  - { to: designFolder, kind: reads, label: shared dist/index.html }

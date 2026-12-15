@@ -1,10 +1,9 @@
-title: Draft a design from a prompt
+title: From an app idea to a live preview
 actor: developer
 steps:
-  - { from: developer, to: agent, label: '"Design a todo app"' }
-  - { from: agent, to: skill.instructions, label: follows the playbook }
-  - { from: agent, to: skill.cli, label: init + serve }
-  - { from: agent, to: designFolder, label: writes the overview and journeys }
-  - { from: skill.cli, to: designFolder, label: rebuilds on save }
-  - { from: skill.viewer, to: skill.cli, label: reloads the page, back: true }
-  - { from: developer, to: skill.viewer, label: clicks in to zoom }
+  - { from: developer, to: agent, label: 'Ask for a design: “Design a todo app”' }
+  - { from: agent, to: designFolder, label: Save the app overview and a guided tour }
+  - { from: agent, to: skill.viewer, label: Start the live preview }
+  - { from: skill.viewer, to: designFolder, label: Load the saved design }
+  - { from: developer, to: agent, label: Share the preview link, back: true }
+  - { from: developer, to: skill.viewer, label: Open the preview and click a card to zoom in }

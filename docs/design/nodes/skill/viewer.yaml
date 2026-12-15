@@ -1,7 +1,6 @@
 kind: component
-title: Viewer
-summary: Zoomable levels, code pages and guided journeys in one HTML file
-description: Every zoom level comes from the folder nesting; relations roll up per level. In the live preview it reloads on each save and keeps your place.
-tech: vanilla JS, SVG, CSS
+title: Live preview
+summary: Shows the design as clickable diagrams and guided tours
+description: Click a card to see how it works, or follow a guided tour to see how the pieces fit together. The preview updates when the agent saves changes.
 relations:
-  - { to: skill.cli, kind: calls, label: listens for reloads }
+  - { to: designFolder, kind: reads, label: shows the saved design }

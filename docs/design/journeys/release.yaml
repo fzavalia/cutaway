@@ -1,9 +1,0 @@
-title: Test, bundle and install
-actor: developer
-steps:
-  - { from: developer, to: devRepo, label: npm test }
-  - { from: devRepo, to: npm, label: esbuild bundles the CLI }
-  - { from: devRepo, to: github, label: publishes the packaged skill }
-  - { from: developer, to: skillsCli, label: npx skills add }
-  - { from: skillsCli, to: github, label: fetches the skill directory }
-  - { from: skillsCli, to: skill, label: installs for the selected agents }

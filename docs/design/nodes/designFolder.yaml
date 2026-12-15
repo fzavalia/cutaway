@@ -1,5 +1,5 @@
 kind: store
-title: Design folder
-summary: The source of truth — small YAML files that mirror the node tree
-description: Usually `./design`. Node `a.b.c` is `nodes/a/b/c.yaml`, with optional pseudocode files next to it, plus `journeys/` and `app.yaml`.
-tech: YAML files
+title: Design files
+summary: Saves the app's structure and guided tours
+description: The design lives in small YAML files, usually in `docs/design`. The folder structure determines what you can zoom into.
+tech: YAML

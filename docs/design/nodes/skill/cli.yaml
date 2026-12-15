@@ -1,9 +1,0 @@
-kind: component
-title: CLI
-summary: Loads, validates, builds and live-serves a design
-description: "`design.mjs` with `init`, `check`, `build`, `serve`, `tree`, `show`. Generated from `src/` and committed, so installing needs no `npm install`."
-tech: Node.js (bundled by esbuild)
-relations:
-  - { to: designFolder, kind: reads, label: load + validate }
-  - { to: designFolder, kind: writes, label: "init, dist/index.html" }
-  - { to: skill.viewer, kind: uses, label: inlines the design into viewer.html }

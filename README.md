@@ -2,31 +2,31 @@
 
 **Design apps in conversation and explore them in a zoomable preview**
 
-An Agent Skill for Claude Code and Codex. Start at the app overview and click through systems, components, endpoints, screens, and tables down to pseudocode. Guided journeys step through a flow and zoom to each step.
+An Agent Skill for coding agents. Start at the app overview and click through systems, components, endpoints, screens, and tables down to pseudocode. Guided journeys step through a flow and zoom to each step.
 
 The design is a folder of small YAML files that mirrors the node tree, so agents edit one small file at a time, even on big projects. A live preview reloads on every change.
 
 ## Live preview
 
-The architecture overview maps this project's systems and how they connect.
+The overview shows how a developer and a coding agent turn an app idea into design files and a live preview.
 
-![Architecture overview showing the developer, coding agent, Cutaway, and connected systems](docs/images/design-overview.png)
+![Cutaway overview showing the developer, coding agent, Cutaway, and design files](docs/images/design-overview.png)
 
-The “Draft a design from a prompt” journey zooms into the skill and highlights the step where the coding agent starts the preview.
+The “From an app idea to a live preview” journey follows the developer from their first prompt to exploring the design. At step 3, it zooms into Cutaway as the coding agent starts the preview.
 
-![Step 3 of the draft journey highlighting the coding agent's init and serve call to the CLI](docs/images/design-journey.png)
+![Step 3 of the guided tour showing the coding agent starting the live preview](docs/images/design-journey.png)
 
 To explore the same design, run `node skill/bin/design.mjs serve docs/design` from the repository root and open the URL it prints.
 
 ## Install
 
-With Node.js 22.20.0 or later, run this from your project root to install Cutaway from GitHub for Codex and Claude Code.
+With Node.js 22.20.0 or later, run this from your project root to install Cutaway from GitHub using the Skills CLI.
 
 ```bash
-npx skills add https://github.com/fzavalia/cutaway/tree/main/skill -a codex claude-code
+npx skills add https://github.com/fzavalia/cutaway/tree/main/skill
 ```
 
-Add `-g` to install for your user account. Pass just `-a codex` or `-a claude-code` to target one agent.
+Add `-g` to install for your user account.
 
 For updates, removal, and other options, see the [Skills CLI reference](https://github.com/vercel-labs/skills/blob/main/docs/commands.md).
 
@@ -34,11 +34,9 @@ The bundled design CLI runs on Node.js 20 or later.
 
 ## Use
 
-Open Claude Code or Codex in the project you want to design and ask:
+Open your coding agent in the project you want to design and ask it to use Cutaway:
 
-> Design a todo app with a web UI, a REST API and Postgres
-
-To invoke the skill directly, use `/cutaway` in Claude Code or mention `$cutaway` in the Codex CLI or IDE extension.
+> Use Cutaway to design a todo app with a web UI, a REST API and Postgres
 
 The agent asks up to three questions and runs `init` for a new design. It starts the live preview and gives you its URL. It then drafts the overview and a key journey, and goes down one level at a time. Ask for changes in plain words, such as "add a refunds endpoint", "split the API into two services" or "show me the checkout journey". The preview follows each change.
 
@@ -66,17 +64,11 @@ Full format: [`skill/reference/SCHEMA.md`](skill/reference/SCHEMA.md).
 
 ## CLI
 
-You can run the CLI directly from any project folder. For a user install, run the command for your host.
+You can run the CLI directly from any project folder. Use the path to `bin/design.mjs` in your installed Cutaway skill directory.
 
 ```bash
-# Claude Code
-node "$HOME/.claude/skills/cutaway/bin/design.mjs" --help
-
-# Codex
-node "$HOME/.agents/skills/cutaway/bin/design.mjs" --help
+node /path/to/cutaway/bin/design.mjs --help
 ```
-
-For a project install, run from the project root and use `./.claude/skills` or `./.agents/skills` in place of the user skills directory.
 
 | command                               |                                                 |
 | ------------------------------------- | ----------------------------------------------- |

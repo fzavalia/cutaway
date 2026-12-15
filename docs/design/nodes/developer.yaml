@@ -1,9 +1,6 @@
 kind: actor
 title: Developer
-summary: Describes an app in chat and explores the design in the preview
+summary: Describes the app and explores the design
 relations:
-  - { to: agent, kind: interacts, label: 'describes the app, asks for changes' }
-  - { to: browser, kind: interacts, label: opens the preview }
-  - { to: skill.viewer, kind: interacts, label: 'zooms in, steps through journeys' }
-  - { to: devRepo, kind: interacts, label: tests and bundles }
-  - { to: skillsCli, kind: interacts, label: runs npx skills add }
+  - { to: agent, kind: interacts, label: describes the app }
+  - { to: skill.viewer, kind: interacts, label: explores the design }
