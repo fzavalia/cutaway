@@ -948,8 +948,8 @@
 
   const renderGraph = (F, el) => {
     const m = sceneModel(F)
-    const W = stage.clientWidth,
-      H = stage.clientHeight
+    const W = el.clientWidth,
+      H = el.clientHeight
 
     // fit: lay the level out for a bigger window drawn smaller, and keep the first scale at which it
     // fits whole; a level too big even at FIT_MIN scrolls down. A phone only fits sideways (it stacks)
@@ -1064,7 +1064,47 @@
       ? `<div class="frame" style="left:${L.frame.x}px;top:${L.frame.y}px;width:${L.frame.w}px;height:${L.frame.h}px"><div class="fh k-${esc(fn.kind)}"><i class="dot"></i><b>${esc(fn.title)}</b><span class="chip">${kindName(fn)}</span>${fn.tech ? `<span class="tech">${esc(fn.tech)}</span>` : ''}</div></div>`
       : ''
 
-    el.innerHTML = `<div class="canvas" style="width:${L.W}px;height:${L.H}px;zoom:${z}">${frame}<svg class="wires" width="${L.W}" height="${L.H}">${defs}${svg}${hotSvg}</svg><div class="elabels">${labels.join('')}</div><div class="elabels pop"></div>${boxes}</div>`
+    const width = Math.max(W, L.W * z)
+    const height = Math.max(H, L.H * z)
+    const target = hot && L.pos.get(hot.b)
+    const left = target ? Math.min(width - W, Math.max(0, (target.x + target.w / 2) * z - W / 2)) : (width - W) / 2
+    const top = target ? Math.min(height - H, Math.max(0, (target.y + target.h / 2) * z - H / 2)) : 0
+    let gutterLeft = W / 2
+    let gutterRight = W / 2
+    let gutterTop = H / 2
+    let gutterBottom = H / 2
+
+    if (width === W && height === H) {
+      const centerX = L.W / 2
+      const centerY = H / (2 * z)
+      let anchor = target
+      let closest = Infinity
+
+      if (!anchor) {
+        for (const card of L.pos.values()) {
+          const distance = (card.x + card.w / 2 - centerX) ** 2 + (card.y + card.h / 2 - centerY) ** 2
+
+          if (distance < closest) {
+            closest = distance
+            anchor = card
+          }
+        }
+      }
+
+      if (anchor) {
+        const x = (W - L.W * z) / 2 + anchor.x * z
+        const y = anchor.y * z
+        const visibleX = Math.min(24, anchor.w * z)
+        const visibleY = Math.min(24, anchor.h * z)
+
+        gutterLeft = Math.max(0, Math.min(gutterLeft, W - x - visibleX))
+        gutterRight = Math.max(0, Math.min(gutterRight, x + anchor.w * z - visibleX))
+        gutterTop = Math.max(0, Math.min(gutterTop, H - y - visibleY))
+        gutterBottom = Math.max(0, Math.min(gutterBottom, y + anchor.h * z - visibleY))
+      }
+    }
+
+    el.innerHTML = `<div class="pan-space" style="width:${width + gutterLeft + gutterRight}px;height:${height + gutterTop + gutterBottom}px;padding:${gutterTop}px ${gutterRight}px ${gutterBottom}px ${gutterLeft}px"><div class="canvas" style="width:${L.W}px;height:${L.H}px;zoom:${z}">${frame}<svg class="wires" width="${L.W}" height="${L.H}">${defs}${svg}${hotSvg}</svg><div class="elabels">${labels.join('')}</div><div class="elabels pop"></div>${boxes}</div></div>`
     el._quiet = quiet && { wires, rects, taken }
 
     if (hot) {
@@ -1072,13 +1112,11 @@
       el.querySelector(`.box[data-id="${CSS.escape(hot.b || '')}"]`)?.classList.add('ring')
     }
 
-    const tgt = hot && hot.b && el.querySelector(`.box[data-id="${CSS.escape(hot.b)}"]`)
-
-    if (tgt) {
-      const p = L.pos.get(hot.b)
-
-      el.scrollTop = Math.max(0, (p.y + p.h / 2) * z - el.clientHeight / 2)
-      el.scrollLeft = Math.max(0, (p.x + p.w / 2) * z - el.clientWidth / 2)
+    el._home = {
+      left: gutterLeft + left,
+      top: gutterTop + top,
+      width: W,
+      height: H,
     }
 
     // show as many summary lines as fit under the title
@@ -1232,25 +1270,42 @@
     ${code}<div class="dr">${outs}${ins}${journeys}</div></div>`
   }
 
-  const render = el => {
-    const leaf = st.focus && isLeaf(st.focus)
+  const hasRenderedSize = el => el._home && el.clientWidth === el._home.width && el.clientHeight === el._home.height
 
-    el.className = 'scene' + (leaf ? ' leaf' : '') + (st.journey ? ' jbar' : '')
+  const rememberPan = el => {
+    if (hasRenderedSize(el)) {
+      el._offsetX = el.scrollLeft - el._home.left
+      el._offsetY = el.scrollTop - el._home.top
+    }
+  }
+
+  const render = (el, preservePan = false) => {
+    const leaf = st.focus && isLeaf(st.focus)
+    const dragging = preservePan && pan?.el === el
+    const offsetX = preservePan ? (el._offsetX ?? 0) : 0
+    const offsetY = preservePan ? (el._offsetY ?? 0) : 0
+
+    if (!dragging) {
+      endPan()
+    }
+
+    el.className = 'scene' + (leaf ? ' leaf' : ' pan') + (st.journey ? ' jbar' : '')
 
     if (leaf) {
       renderLeaf(st.focus, el)
-    } else {
+    } else if (el.clientWidth && el.clientHeight) {
       renderGraph(st.focus, el)
+      el.scrollLeft = el._home.left + offsetX
+      el.scrollTop = el._home.top + offsetY
+      rememberPan(el)
 
-      // a level bigger than the window can be dragged around
-      el.classList.toggle('pan', el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)
-
-      // a level opens centred, so both side columns peek in (a journey scrolls to its step instead)
-      if (!el._seen && !st.journey) {
-        el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2
+      if (dragging) {
+        el.classList.add('panning')
+        pan.x = pan.lastX
+        pan.y = pan.lastY
+        pan.l = el.scrollLeft
+        pan.t = el.scrollTop
       }
-
-      el._seen = true
     }
   }
 
@@ -1304,6 +1359,7 @@
 
     const next = document.createElement('div')
 
+    next.addEventListener('scroll', () => rememberPan(next))
     stage.appendChild(next)
     render(next)
 
@@ -1408,7 +1464,8 @@
     st.zoom = Math.round(Math.min(2, Math.max(0.4, z)) * 1000) / 1000
 
     if (current) {
-      render(current)
+      rememberPan(current)
+      render(current, true)
     }
 
     paintZoom()
@@ -1835,7 +1892,7 @@
   stage.addEventListener('focusin', onPoint)
   stage.addEventListener('focusout', ev => stage.contains(ev.relatedTarget) || light(null))
 
-  // drag the empty canvas to pan a level bigger than the window
+  // drag the empty canvas to pan at any zoom
   let pan = null
 
   stage.addEventListener('mousedown', ev => {
@@ -1847,7 +1904,16 @@
       return
     }
 
-    pan = { x: ev.clientX, y: ev.clientY, l: current.scrollLeft, t: current.scrollTop, el: current }
+    pan = {
+      x: ev.clientX,
+      y: ev.clientY,
+      lastX: ev.clientX,
+      lastY: ev.clientY,
+      l: current.scrollLeft,
+      t: current.scrollTop,
+      el: current,
+    }
+
     current.classList.add('panning')
     ev.preventDefault() // no text selection while dragging
   })
@@ -1857,18 +1923,28 @@
       return
     }
 
+    if (!hasRenderedSize(pan.el) && pan.el.clientWidth && pan.el.clientHeight) {
+      render(pan.el, true)
+    }
+
+    pan.lastX = ev.clientX
+    pan.lastY = ev.clientY
     pan.el.scrollLeft = pan.l - (ev.clientX - pan.x)
     pan.el.scrollTop = pan.t - (ev.clientY - pan.y)
+    rememberPan(pan.el)
   })
 
-  addEventListener('mouseup', () => {
+  const endPan = () => {
     if (!pan) {
       return
     }
 
     pan.el.classList.remove('panning')
     pan = null
-  })
+  }
+
+  addEventListener('mouseup', endPan)
+  addEventListener('blur', endPan)
 
   // pinch / ctrl+wheel zooms the canvas
   stage.addEventListener(
@@ -1903,7 +1979,7 @@
 
     rt = setTimeout(() => {
       if (current) {
-        render(current)
+        render(current, true)
       }
 
       paintZoom()

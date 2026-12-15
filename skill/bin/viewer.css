@@ -626,6 +626,8 @@ main {
   background: var(--surface);
 }
 .scene.pan {
+  overflow: scroll;
+  overflow-anchor: none;
   cursor: grab;
 }
 .scene.pan.panning {
