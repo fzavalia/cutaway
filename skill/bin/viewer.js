@@ -235,7 +235,7 @@
   }
 
   // zoom and sidebar tab survive a reload (design serve reloads on every save); per browser tab, best effort
-  const VIEW_KEY = 'cutaway:view'
+  const VIEW_KEY = 'diagrammer:view'
 
   const saveView = () => {
     try {

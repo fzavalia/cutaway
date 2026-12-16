@@ -1,6 +1,6 @@
-# Cutaway
+# Diagrammer
 
-Cutaway is an agent skill for designing app architecture in YAML and exploring it in a zoomable browser preview.
+Diagrammer is an agent skill for designing app architecture in YAML and exploring it in a zoomable browser preview.
 
 ## Project structure
 

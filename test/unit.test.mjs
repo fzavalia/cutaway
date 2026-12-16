@@ -13,7 +13,7 @@ import { writeSharded } from '../src/split.mjs'
 import { serve } from '../src/serve.mjs'
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..')
-const tmp = () => mkdtempSync(join(tmpdir(), 'cutaway-'))
+const tmp = () => mkdtempSync(join(tmpdir(), 'diagrammer-'))
 
 const sortRels = d => ({
   ...d,
