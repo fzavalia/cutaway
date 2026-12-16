@@ -25,6 +25,17 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '22'
+      - name: Install dependencies
+        run: npm ci
+      - name: Check bundled CLI
+        run: |
+          rebuilt_bundle="$RUNNER_TEMP/design.mjs"
+          npm run bundle -- "$rebuilt_bundle"
+
+          if ! cmp -s "$rebuilt_bundle" skills/diagrammer/bin/design.mjs; then
+            echo '::error file=skills/diagrammer/bin/design.mjs::The bundled CLI is out of date. Run npm run bundle and commit the regenerated file.'
+            exit 1
+          fi
       - uses: actions/configure-pages@v5
       - name: Build demo
         run: node skills/diagrammer/bin/design.mjs build docs/design
