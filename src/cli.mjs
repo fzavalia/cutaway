@@ -18,6 +18,19 @@ const HELP = `Usage: design.mjs <command> [design-dir] [options]
 
 [dir] defaults to docs/design.`
 
+const DESIGN_README = `# Design preview
+
+This design was generated with Diagrammer.
+
+To show the live preview, load the Diagrammer skill and run this command from the folder containing this README. Replace \`<skill-dir>\` with the absolute path to the installed skill directory.
+
+\`\`\`sh
+node "<skill-dir>/bin/design.mjs" serve .
+\`\`\`
+
+Open the URL printed by Diagrammer in a browser.
+`
+
 const argv = process.argv.slice(2)
 const cmd = argv.shift()
 const flags = {}
@@ -124,6 +137,8 @@ const cmds = {
     )
 
     mkdirSync(join(dir, 'journeys'), { recursive: true })
+    writeFileSync(join(dir, 'README.md'), DESIGN_README)
+    files.push('README.md')
 
     const r = check(dir)
 

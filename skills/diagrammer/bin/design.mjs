@@ -8170,6 +8170,18 @@ var HELP = `Usage: design.mjs <command> [design-dir] [options]
   show  <id> [dir]                 one node (or journey): file, summary, relations, journeys
 
 [dir] defaults to docs/design.`;
+var DESIGN_README = `# Design preview
+
+This design was generated with Diagrammer.
+
+To show the live preview, load the Diagrammer skill and run this command from the folder containing this README. Replace \`<skill-dir>\` with the absolute path to the installed skill directory.
+
+\`\`\`sh
+node "<skill-dir>/bin/design.mjs" serve .
+\`\`\`
+
+Open the URL printed by Diagrammer in a browser.
+`;
 var argv = process.argv.slice(2);
 var cmd = argv.shift();
 var flags = {};
@@ -8258,6 +8270,8 @@ var cmds = {
       dir
     );
     mkdirSync3(join4(dir, "journeys"), { recursive: true });
+    writeFileSync3(join4(dir, "README.md"), DESIGN_README);
+    files.push("README.md");
     const r = check(dir);
     report(r, dir);
     console.log(`\u2713 created ${dir}/ (${files.filter((f) => !f.startsWith(".")).join(", ")})`);
