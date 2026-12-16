@@ -73,10 +73,14 @@ export function validate(design, loc) {
 
       if (!n.title) {
         errors.push(at(f, `${fullId}: missing title`))
+      } else if (typeof n.title !== 'string') {
+        errors.push(at(f, `${fullId}: title must be text`))
       }
 
       if (!n.summary) {
         errors.push(at(f, `${fullId}: missing summary`))
+      } else if (typeof n.summary !== 'string') {
+        errors.push(at(f, `${fullId}: summary must be text`))
       }
 
       const isLeaf = !n.children?.length

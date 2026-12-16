@@ -7765,9 +7765,13 @@ function validate(design, loc) {
       }
       if (!n.title) {
         errors.push(at(f, `${fullId}: missing title`));
+      } else if (typeof n.title !== "string") {
+        errors.push(at(f, `${fullId}: title must be text`));
       }
       if (!n.summary) {
         errors.push(at(f, `${fullId}: missing summary`));
+      } else if (typeof n.summary !== "string") {
+        errors.push(at(f, `${fullId}: summary must be text`));
       }
       const isLeaf = !n.children?.length;
       if (isLeaf && NEEDS_CODE.includes(n.kind) && !n.code?.pseudo) {
@@ -8213,13 +8217,16 @@ var loaded = (input) => {
 var cmds = {
   init() {
     const dir = pos[0] ?? DEFAULT_DIR;
+    const title = typeof flags.title === "string" ? flags.title : "My app";
+    if (!title.trim()) {
+      fail("--title must be non-empty");
+    }
     if (existsSync3(join4(dir, "app.yaml"))) {
       fail(`${dir}/app.yaml already exists`);
     }
     if (existsSync3(dir) && readdirSync2(dir).length) {
       fail(`${dir} is not empty`);
     }
-    const title = typeof flags.title === "string" ? flags.title : "My app";
     const files = writeSharded(
       {
         title,
@@ -8358,9 +8365,9 @@ journeys:`);
       console.log(`journey ${j.id}: ${j.title}  \u2014 ${l.loc.journeys.get(j.id)}${j.actor ? `
 actor: ${j.actor}` : ""}`);
       for (const [i, s] of j.steps.entries()) {
-        console.log(
-          `  ${i + 1}. ${s.back ? `${s.to} \u21E0 ${s.from}` : `${s.from} \u2192 ${s.to}`}  ${s.label ?? ""}${s.back ? "  (back)" : ""}`
-        );
+        const sender = s.back ? s.to : s.from;
+        const receiver = s.back ? s.from : s.to;
+        console.log(`  ${i + 1}. ${sender} \u2192 ${receiver}  ${s.label ?? ""}${s.back ? "  (back)" : ""}`);
       }
       return;
     }

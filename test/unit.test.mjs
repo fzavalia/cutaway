@@ -114,6 +114,18 @@ const edit = (dir, rel, fn) => writeFileSync(join(dir, rel), fn(readFileSync(joi
 
 test('fixture is valid', () => assert.deepEqual(errorsOf(fixture()), []))
 
+test('node titles and summaries must be text', () => {
+  const dir = fixture()
+  const file = 'nodes/user.yaml'
+
+  edit(dir, file, s => s.replace('title: User', 'title: 42').replace('summary: Buys', 'summary: 123'))
+
+  const errors = errorsOf(dir)
+
+  has(errors, file, 'user: title must be text')
+  has(errors, file, 'user: summary must be text')
+})
+
 test('journey step with no matching relation names the journey file', () => {
   const dir = fixture()
 
@@ -416,6 +428,30 @@ test('serve: a rebuild that throws shows an error page instead of ending the ser
 })
 
 // ── bundled CLI ────────────────────────────────────────────────────────────
+test('init rejects a blank title before writing design files', () => {
+  const dir = tmp()
+  const cli = join(repo, 'skills/diagrammer/bin/design.mjs')
+  const invalid = spawnSync(process.execPath, [cli, 'init', dir, '--title='], {
+    encoding: 'utf8',
+  })
+
+  assert.equal(invalid.status, 1)
+  assert.match(invalid.stderr, /--title must be non-empty/)
+  assert.match(execFileSync(process.execPath, [cli, 'init', dir, '--title=Shop'], { encoding: 'utf8' }), /created/)
+  assert.deepEqual(errorsOf(dir), [])
+})
+
+test('show points journey response arrows toward the original sender', () => {
+  const cli = join(repo, 'skills/diagrammer/bin/design.mjs')
+  const dir = join(repo, 'docs/design')
+  const output = execFileSync(process.execPath, [cli, 'show', 'addTodo', dir], {
+    encoding: 'utf8',
+  })
+
+  assert.match(output, /backend\.createTodo → database\.todos {2}Insert an incomplete todo/)
+  assert.match(output, /database\.todos → backend\.createTodo {2}Return the stored todo {2}\(back\)/)
+})
+
 test('show distinguishes pseudocode sidecars from inline pseudocode', () => {
   const dir = fixture()
   const endpoint = 'nodes/api/createOrder'

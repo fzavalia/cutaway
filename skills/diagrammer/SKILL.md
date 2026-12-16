@@ -17,7 +17,7 @@ You are a design partner. The user describes an app; you write the design as a f
 | `design serve [dir]`                          | live preview; rebuilds and reloads the page on every save, keeps the zoom position |
 | `design check [dir]`                          | validate; every error names its file                                               |
 | `design tree [dir] [--under id] [--depth n]`  | outline of nodes with their files (cheap orientation)                              |
-| `design show <id> [dir]`                      | one node or journey: file, code files, relations in/out, journeys it is in         |
+| `design show <id> [dir]`                      | one node or journey, with its source file and related design context               |
 | `design build [dir]`                          | write the self-contained `dir/dist/index.html` to share                            |
 
 `[dir]` defaults to `docs/design`.
@@ -56,8 +56,8 @@ Aim for something clickable in your first reply, then deepen level by level.
 
 1. Clarify briefly (at most 2–3 questions).
 2. Orient without reading the whole folder: `design tree` (or `--under <id> --depth 2`), then `design show <id>` for what you will touch.
-3. Edit the shards. Node `a.b.c` is `nodes/a/b/c.yaml`; its outgoing relations are in that file; its pseudocode is `nodes/a/b/c.pseudo`.
-4. Propagate: `design show` lists the callers and journeys that pass through a node. Update them too, and tell the user what else was affected.
+3. Edit the file reported by `design show`. A file-backed node `a.b.c` lives in `nodes/a/b/c.yaml` and can have a sibling `c.pseudo` file. An inline child lives under `children:` in its containing YAML file and uses `code.pseudo` for pseudocode. Edit outgoing relations where the node is defined.
+4. Use `design show` to find journeys and relations crossing the boundary of the selected node and its descendants. For relations within that subtree, inspect its node definitions. Update affected references and report the changes.
 5. `design check`. Fix every error and warning before replying.
 6. Reply short: what changed, assumptions, and where to look as deep links: `<preview-url>#a-b-c` for a node (dots become hyphens), `<preview-url>#journey-<id>-<step>` for a journey step.
 
@@ -66,12 +66,11 @@ Aim for something clickable in your first reply, then deepen level by level.
 - Orient with `tree` and `show`; open only the files you change.
 - Each node is its own file (the default). Inline `children:` only for tiny leaves such as tables of a store.
 - **Parallel drafting**: give each subagent one subtree folder (e.g. `nodes/billing/` plus `nodes/billing.yaml`). It edits only files there and adds only outgoing relations from its own nodes. It reports back the relations other subtrees need to point at it and any journey steps; you add those, then run `check`.
-- **Rename or move a node**: move its `.yaml`, sidecars and folder together, then search `nodes/` and `journeys/` for the old dotted id and update it. `check` catches anything missed.
+- **Rename or move a node**. Move its `.yaml`, sidecars, and folder together, or edit the inline child entry. Update old dotted IDs and descendant IDs in `nodes/` and `journeys/`. Update the local ID in the affected parents' `order` lists, including `app.yaml` for top-level nodes. Run `check` to catch stale structured references.
 
 ## 6. Avoid
 
 - Prose specs instead of the design. Prose goes in `description`.
-- Flag assumptions about technologies or design decisions.
 - Large restructures without first showing the user the proposed changes.
 - Editing `dist/index.html`: it is generated.
 - Asking the user to run commands you can run yourself.

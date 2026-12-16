@@ -78,6 +78,11 @@ const loaded = input => {
 const cmds = {
   init() {
     const dir = pos[0] ?? DEFAULT_DIR
+    const title = typeof flags.title === 'string' ? flags.title : 'My app'
+
+    if (!title.trim()) {
+      fail('--title must be non-empty')
+    }
 
     if (existsSync(join(dir, 'app.yaml'))) {
       fail(`${dir}/app.yaml already exists`)
@@ -86,8 +91,6 @@ const cmds = {
     if (existsSync(dir) && readdirSync(dir).length) {
       fail(`${dir} is not empty`)
     }
-
-    const title = typeof flags.title === 'string' ? flags.title : 'My app'
 
     const files = writeSharded(
       {
@@ -260,9 +263,10 @@ const cmds = {
       console.log(`journey ${j.id}: ${j.title}  — ${l.loc.journeys.get(j.id)}${j.actor ? `\nactor: ${j.actor}` : ''}`)
 
       for (const [i, s] of j.steps.entries()) {
-        console.log(
-          `  ${i + 1}. ${s.back ? `${s.to} ⇠ ${s.from}` : `${s.from} → ${s.to}`}  ${s.label ?? ''}${s.back ? '  (back)' : ''}`,
-        )
+        const sender = s.back ? s.to : s.from
+        const receiver = s.back ? s.from : s.to
+
+        console.log(`  ${i + 1}. ${sender} → ${receiver}  ${s.label ?? ''}${s.back ? '  (back)' : ''}`)
       }
 
       return
