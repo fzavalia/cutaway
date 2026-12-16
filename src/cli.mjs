@@ -12,7 +12,7 @@ const HELP = `Usage: design.mjs <command> [design-dir] [options]
   init  [dir] --title "My app"     create a design folder that passes validation
   check [dir]                      validate; prints errors and warnings, exit 1 on errors
   build [dir] [-o out.html]        validate, then write dir/dist/index.html (self-contained)
-  serve [dir] [--port 4173]        start a live preview that reloads when design files change
+  serve [dir] [--port 4173]        live preview: rebuilds and reloads the page on every change
   tree  [dir] [--under id] [--depth n]   outline of the node tree with each node's file
   show  <id> [dir]                 one node (or journey): file, summary, relations, journeys
 
