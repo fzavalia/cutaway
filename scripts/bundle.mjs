@@ -1,4 +1,4 @@
-// Bundles src/cli.mjs (with the yaml parser inlined) into skill/bin/design.mjs, so the installed
+// Bundles src/cli.mjs (with the yaml parser inlined) into skills/diagrammer/bin/design.mjs, so the installed
 // skill needs only Node, no npm install. Usage: node scripts/bundle.mjs [outfile]
 import { build } from 'esbuild'
 import { dirname, join } from 'node:path'
@@ -22,7 +22,7 @@ export const bundle = outfile =>
   })
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const out = process.argv[2] ?? join(repo, 'skill/bin/design.mjs')
+  const out = process.argv[2] ?? join(repo, 'skills/diagrammer/bin/design.mjs')
 
   await bundle(out)
   console.log(`✓ bundled → ${out}`)

@@ -7894,7 +7894,7 @@ function validate(design, loc) {
 
 // src/build.mjs
 var here = dirname(fileURLToPath(import.meta.url));
-var VIEWER = [join2(here, "viewer.html"), join2(here, "../skill/bin/viewer.html")].find((p) => existsSync2(p));
+var VIEWER = [join2(here, "viewer.html"), join2(here, "../skills/diagrammer/bin/viewer.html")].find((p) => existsSync2(p));
 var STYLE_FILES = ["tokens.css", "viewer.css"];
 var SCRIPT_TAG = '<script src="viewer.js"></script>';
 var DESIGN_MARKER = "/*__DESIGN__*/ null";

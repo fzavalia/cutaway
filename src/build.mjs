@@ -7,8 +7,8 @@ import { validate } from './validate.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 
-// Bundled: the viewer files sit next to design.mjs. From source: ../skill/bin.
-const VIEWER = [join(here, 'viewer.html'), join(here, '../skill/bin/viewer.html')].find(p => existsSync(p))
+// Bundled: the viewer files sit next to design.mjs. From source: ../skills/diagrammer/bin.
+const VIEWER = [join(here, 'viewer.html'), join(here, '../skills/diagrammer/bin/viewer.html')].find(p => existsSync(p))
 
 const STYLE_FILES = ['tokens.css', 'viewer.css']
 const SCRIPT_TAG = '<script src="viewer.js"></script>'

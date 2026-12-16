@@ -420,7 +420,7 @@ test('show distinguishes pseudocode sidecars from inline pseudocode', () => {
   const dir = fixture()
   const endpoint = 'nodes/api/createOrder'
   const show = id =>
-    execFileSync(process.execPath, [join(repo, 'skill/bin/design.mjs'), 'show', id, dir], {
+    execFileSync(process.execPath, [join(repo, 'skills/diagrammer/bin/design.mjs'), 'show', id, dir], {
       encoding: 'utf8',
     })
 
@@ -450,13 +450,13 @@ test('show distinguishes pseudocode sidecars from inline pseudocode', () => {
   has(errorsOf(dir), `${endpoint}.yaml`, 'code has unknown key "snippet"')
 })
 
-test('skill/bin/design.mjs is up to date with src/', async () => {
+test('skills/diagrammer/bin/design.mjs is up to date with src/', async () => {
   const out = join(tmp(), 'design.mjs')
 
   await bundle(out)
 
   assert.equal(
-    readFileSync(join(repo, 'skill/bin/design.mjs'), 'utf8'),
+    readFileSync(join(repo, 'skills/diagrammer/bin/design.mjs'), 'utf8'),
     readFileSync(out, 'utf8'),
     'run npm run bundle',
   )
@@ -465,7 +465,7 @@ test('skill/bin/design.mjs is up to date with src/', async () => {
 test('bundled CLI works from a copy with no node_modules', () => {
   const skill = join(tmp(), 'skill')
 
-  cpSync(join(repo, 'skill'), skill, { recursive: true })
+  cpSync(join(repo, 'skills/diagrammer'), skill, { recursive: true })
 
   const work = tmp()
 

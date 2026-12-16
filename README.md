@@ -32,4 +32,4 @@ To update an existing design, point the agent at `docs/design` from the same pro
 
 By default, Diagrammer creates `docs/design/` in your project. The files in this directory are the source of truth for the preview and give the agent a place to pick up the design in a later conversation.
 
-See the [design schema](skill/reference/SCHEMA.md) for the file format.
+See the [design schema](skills/diagrammer/reference/SCHEMA.md) for the file format.

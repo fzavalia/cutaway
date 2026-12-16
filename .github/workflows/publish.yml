@@ -27,7 +27,7 @@ jobs:
           node-version: '22'
       - uses: actions/configure-pages@v5
       - name: Build demo
-        run: node skill/bin/design.mjs build docs/design
+        run: node skills/diagrammer/bin/design.mjs build docs/design
       - uses: actions/upload-pages-artifact@v4
         with:
           path: docs/design/dist
