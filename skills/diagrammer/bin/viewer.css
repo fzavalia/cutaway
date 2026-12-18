@@ -169,6 +169,12 @@ svg.i {
 .crumbs button:hover {
   color: var(--ink);
 }
+.crumbs button:focus-visible {
+  outline: none;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
 .crumbs button[aria-current] {
   color: var(--ink);
   font-weight: 700;
@@ -513,8 +519,12 @@ main {
   cursor: pointer;
   text-align: left;
 }
-.jcard:hover {
+.jcard:hover,
+.jcard:focus-visible {
   background: var(--recess);
+}
+.jcard:focus-visible {
+  outline: none;
 }
 .jcopy {
   display: grid;
