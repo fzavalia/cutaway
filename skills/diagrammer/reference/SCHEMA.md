@@ -100,13 +100,13 @@ steps:
 
 - Every step must match a declared relation `from → to`.
 - `back: true` marks a response: the arrow is drawn from `to` back to `from` on the same relation.
-- Each step highlights the arrow at the level holding the receiving node. Next opens the current step’s receiver diagram if you are still at its overview or an intermediate view. From the receiver diagram, Next advances to the following step. Back retraces the views you visited with Next or opens the previous step when there is no history. The journey controls show the step count and journey title beside the buttons. Open the caption to read the full title and current step description.
+- Each step opens the diagram holding the receiving node and highlights the interaction. Next and Back move one step at a time. When the step changes diagrams, the viewer automatically zooms through their common ancestor if needed. Manually opening another node pauses the journey. Resume returns to the saved step. The journey controls show the step count and journey title beside the buttons. Open the caption to read the full title and current step description.
 - Keep journeys to 6–9 steps.
 
 ## Links
 
 - `#shop-api-createOrder` opens a node (dots become hyphens).
-- `#journey-checkout-3` opens the detail view for journey step 3. Add `-overview` to open its overview stop when one exists. Add `-at-<node>` to open an intermediate view, with dots in the node ID written as hyphens.
+- `#journey-checkout-3` opens journey step 3. Older links ending in `-overview`, `-at-<node>`, or `-root` also open that step’s receiving diagram.
 - In the viewer, press `/` to jump to any node by title, id or summary.
 
 ## `check` rejects

@@ -82,6 +82,7 @@
         <div class="stepbar" id="stepbar" role="group" aria-label="Journey navigation" hidden>
           <button class="btn" id="prev" aria-label="Back" title="Back" data-ic="prev"></button>
           <button class="btn primary" id="next" aria-label="Next" title="Next" data-ic="next"></button>
+          <button class="btn primary" id="resume" hidden>Resume</button>
           <details class="stepdetails" id="stepdetails">
             <summary>
               <span class="stepcaption" id="stepcaption" role="status"></span>
@@ -93,6 +94,7 @@
             </div>
           </details>
         </div>
+        <span class="sr-only" id="journeystatus" role="status"></span>
         <span class="hint" id="hint">Open a node. Press <kbd>Esc</kbd> to go up a level.</span>
         <div class="zoomctl" id="zoomctl" aria-label="Zoom">
           <button id="zout" aria-label="Zoom out of the canvas" data-ic="minus"></button

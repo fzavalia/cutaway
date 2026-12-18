@@ -180,22 +180,12 @@
   // ── state + routing (#wallet-gateway, #journey-signIn-2) ──
   // zoom is the user's own zoom; fit (the default) instead shrinks each level to fit the window, down to
   // FIT_MIN; z is the zoom the current level is drawn at
-  const st = { focus: null, journey: null, stop: 0, side: 'explore', zoom: 1, fit: true, z: 1 }
-  const forwardHistory = []
+  const st = { focus: null, journey: null, step: 0, paused: false, side: 'explore', zoom: 1, fit: true, z: 1 }
   const FIT_MIN = 0.75
 
   const hashFor = () => {
-    if (st.journey && st.focus === activeStop().focus) {
-      const { step, focus, overview, detail } = activeStop()
-      let suffix = ''
-
-      if (overview) {
-        suffix = '-overview'
-      } else if (!detail) {
-        suffix = focus ? '-at-' + focus.replace(/\./g, '-') : '-root'
-      }
-
-      return `journey-${st.journey.id}-${step + 1}${suffix}`
+    if (st.journey && !st.paused) {
+      return `journey-${st.journey.id}-${st.step + 1}`
     }
 
     return (st.focus || '').replace(/\./g, '-')
@@ -210,22 +200,18 @@
   }
 
   const readHash = () => {
-    forwardHistory.length = 0
-
     const h = decodeHash() ?? ''
-    const jm = h.match(/^journey-([A-Za-z0-9]+)-(\d+)(?:(-overview)|-at-([A-Za-z0-9-]+)|(-root))?$/)
+    const jm = h.match(/^journey-([A-Za-z0-9]+)-(\d+)(?:-overview|-at-[A-Za-z0-9-]+|-root)?$/)
     const j = jm && JOURNEYS.find(x => x.id === jm[1])
+
+    st.paused = false
 
     if (j) {
       st.journey = j
       st.side = 'journeys'
-      const step = Math.min(Math.max(+jm[2] - 1, 0), j.steps.length - 1)
-      const stops = journeyStops.get(j)
-      const focus = jm[5] ? null : jm[4]?.replace(/-/g, '.')
-      const linked = stops.findIndex(stop => stop.step === step && (jm[3] ? stop.overview : stop.focus === focus))
+      st.step = Math.min(Math.max(+jm[2] - 1, 0), j.steps.length - 1)
+      st.focus = stepFocus(j.steps[st.step])
 
-      st.stop = linked >= 0 ? linked : stops.findIndex(stop => stop.step === step && stop.detail)
-      st.focus = activeStop().focus
       return
     }
 
@@ -283,81 +269,42 @@
     return shared
   }
 
-  const journeyStops = new Map()
-
-  for (const journey of JOURNEYS) {
-    const stops = []
-    let previousFocus = null
-
-    for (const [step, relation] of journey.steps.entries()) {
-      const focus = N.get(receiver(relation)).parent
-      const from = step === 0 ? N.get(sender(relation)).parent : previousFocus
-      const entry = sharedFocus(from, focus)
-      // Next can arrive from any ancestor even when the default entry is deeper.
-      const path = [null, ...chain(focus)]
-
-      for (const scope of path) {
-        stops.push({
-          step,
-          focus: scope,
-          entry: scope === entry,
-          overview: scope === entry && scope !== focus,
-          detail: scope === focus,
-        })
-      }
-
-      previousFocus = focus
-    }
-
-    journeyStops.set(journey, stops)
-  }
-
-  const activeStop = () => journeyStops.get(st.journey)[st.stop]
-  const activeStep = () => st.journey && st.journey.steps[activeStop().step]
-
-  const stopIdentity = ({ step, focus }) => {
-    const { from, to, label, back } = st.journey.steps[step]
-
-    return JSON.stringify([step, focus, from, to, label, !!back])
-  }
+  const stepFocus = step => N.get(receiver(step)).parent
+  const activeStep = () => (st.journey && !st.paused ? st.journey.steps[st.step] : null)
+  const stepIdentity = ({ from, to, label, back }) => JSON.stringify([from, to, label, !!back])
 
   const journeyHistoryState = () => {
-    if (!st.journey || st.focus !== activeStop().focus || !forwardHistory.length) {
+    if (!st.journey || !st.paused) {
       return null
     }
 
-    const stops = journeyStops.get(st.journey)
-
     return {
-      journey: st.journey.id,
-      current: stopIdentity(activeStop()),
-      back: forwardHistory.map(({ stop, focus }) => ({
-        stop: stopIdentity(stops[stop]),
-        focus,
-      })),
+      pausedJourney: st.journey.id,
+      step: st.step,
+      identity: stepIdentity(st.journey.steps[st.step]),
+      focus: st.focus,
     }
   }
 
   const restoreJourneyHistory = () => {
     const saved = history.state
+    const journey = saved && JOURNEYS.find(j => j.id === saved.pausedJourney)
+    const step = journey?.steps[saved.step]
 
-    if (!saved || !st.journey || saved.journey !== st.journey.id || saved.current !== stopIdentity(activeStop())) {
+    if (st.journey || !step || saved.focus !== st.focus || saved.identity !== stepIdentity(step)) {
       return
     }
 
-    const stops = journeyStops.get(st.journey)
-    const indices = new Map(stops.map((stop, index) => [stopIdentity(stop), index]))
+    st.journey = journey
+    st.step = saved.step
+    st.paused = true
+  }
 
-    for (const prior of saved.back) {
-      const stop = indices.get(prior.stop)
+  const updateLocation = () => {
+    const h = hashFor()
+    const url = h ? '#' + h : location.pathname + location.search
 
-      if (stop !== undefined && (prior.focus === null || N.has(prior.focus))) {
-        forwardHistory.push({
-          stop,
-          focus: prior.focus,
-        })
-      }
-    }
+    history.replaceState(journeyHistoryState(), '', url)
   }
 
   // ── layout ────────────────────────────────────────────────
@@ -1398,7 +1345,7 @@
       endPan()
     }
 
-    el.className = 'scene' + (leaf ? ' leaf' : ' pan') + (step ? ' jbar' : '')
+    el.className = 'scene' + (leaf ? ' leaf' : ' pan') + (st.journey ? ' jbar' : '')
 
     if (leaf) {
       renderLeaf(focus, el)
@@ -1475,7 +1422,7 @@
   }
 
   const cameraAnimations = (old, next, from, to, direction) => {
-    const opts = { duration: 460, easing: 'cubic-bezier(.2,.7,.2,1)' }
+    const opts = { duration: 800, easing: 'cubic-bezier(.2,.7,.2,1)' }
     const target =
       direction !== 'exit' && direction !== 'fade' && to && (rectOf(old, to) || rectOf(old, repIn(to, from)))
     const back =
@@ -1511,11 +1458,11 @@
       old.animate(
         { opacity: [1, 0] },
         {
-          duration: 200,
+          duration: 350,
           fill: 'forwards',
         },
       ),
-      next.animate({ opacity: [0, 1] }, { duration: 260 }),
+      next.animate({ opacity: [0, 1] }, { duration: 450 }),
     ]
   }
 
@@ -1537,7 +1484,7 @@
             { boxShadow: '0 0 0 2px var(--focus)' },
           ],
           {
-            duration: 320,
+            duration: 550,
             easing: 'ease-in-out',
           },
         ),
@@ -1569,6 +1516,7 @@
         scene.remove()
       }
 
+      next.style.visibility = ''
       next.inert = false
     }
 
@@ -1595,7 +1543,7 @@
     finishTransition?.()
 
     const step = activeStep()
-    const journeyMove = prevStep !== undefined
+    const journeyMove = !!step && prevStep !== undefined
     const traverse =
       journeyMove &&
       (!prevStep ||
@@ -1625,21 +1573,41 @@
     if (!old || !animate) {
       old?.remove()
     } else if (journeyMove) {
-      let direction = 'fade'
-
-      if (containsFocus(prevFocus, st.focus)) {
-        direction = 'enter'
-      } else if (containsFocus(st.focus, prevFocus)) {
-        direction = 'exit'
-      }
+      const focus = st.focus
+      const shared = sharedFocus(prevFocus, focus)
+      const crossing = shared !== prevFocus && shared !== focus
+      const middle = crossing ? makeScene(shared, null, next) : null
+      const temporary = middle ? [old, middle] : [old]
 
       next.inert = true
-      runTransition(next, [old], async play => {
-        if (!(await play(cameraAnimations(old, next, prevFocus, st.focus, direction)))) {
-          return
-        }
 
-        old.remove()
+      if (middle) {
+        next.style.visibility = 'hidden'
+      }
+
+      runTransition(next, temporary, async play => {
+        if (middle) {
+          if (!(await play(cameraAnimations(old, middle, prevFocus, shared, 'exit')))) {
+            return
+          }
+
+          old.remove()
+          next.style.visibility = ''
+
+          if (!(await play(cameraAnimations(middle, next, shared, focus, 'enter')))) {
+            return
+          }
+
+          middle.remove()
+        } else {
+          const direction = shared === prevFocus ? 'enter' : 'exit'
+
+          if (!(await play(cameraAnimations(old, next, prevFocus, focus, direction)))) {
+            return
+          }
+
+          old.remove()
+        }
 
         if (traverse) {
           await play(traverseAnimations(next))
@@ -1655,86 +1623,34 @@
 
     st.focus = focus
 
-    if (st.journey && prevStep === undefined) {
-      const step = activeStop().step
-      const index = journeyStops.get(st.journey).findIndex(stop => stop.step === step && stop.focus === focus)
-
-      if (index >= 0) {
-        st.stop = index
-      }
+    if (st.journey && prevStep === undefined && focus !== prev) {
+      st.paused = true
     }
 
-    const h = hashFor()
-    const url = h ? '#' + h : location.pathname + location.search
-
-    history.replaceState(journeyHistoryState(), '', url)
-
+    updateLocation()
     show(prev, prevStep)
   }
 
-  const goStop = (index, prevStep = activeStep()) => {
-    const stops = journeyStops.get(st.journey)
-
-    if (index < 0 || index >= stops.length) {
+  const goStep = (step, prevStep = activeStep()) => {
+    if (step < 0 || step >= st.journey.steps.length) {
       return
     }
 
-    st.stop = index
-    go(activeStop().focus, prevStep)
-  }
-
-  const stepEntry = step => journeyStops.get(st.journey).findIndex(stop => stop.step === step && stop.entry)
-
-  const goStep = (step, prevStep = activeStep()) => {
-    forwardHistory.length = 0
-    goStop(stepEntry(step), prevStep)
-  }
-
-  const nextJourneyStop = () => {
-    const stops = journeyStops.get(st.journey)
-    const stop = activeStop()
-    const nextStep = st.journey.steps[stop.step + 1]
-
-    if (!stop.detail) {
-      return stops.findIndex(candidate => candidate.step === stop.step && candidate.detail)
-    }
-
-    if (!nextStep) {
-      return -1
-    }
-
-    const detail = N.get(receiver(nextStep)).parent
-    const entry = sharedFocus(st.focus, detail)
-
-    return stops.findIndex(candidate => candidate.step === stop.step + 1 && candidate.focus === entry)
+    st.step = step
+    st.paused = false
+    go(stepFocus(activeStep()), prevStep)
   }
 
   const forward = () => {
-    const index = nextJourneyStop()
-
-    if (index < 0) {
-      return
+    if (!st.paused) {
+      goStep(st.step + 1)
     }
-
-    forwardHistory.push({
-      stop: st.stop,
-      focus: st.focus,
-    })
-    goStop(index)
   }
 
   const backStep = () => {
-    const prior = forwardHistory.pop()
-
-    if (prior) {
-      const prevStep = activeStep()
-
-      st.stop = prior.stop
-      go(prior.focus, prevStep)
-      return
+    if (!st.paused) {
+      goStep(st.step - 1)
     }
-
-    goStop(stepEntry(activeStop().step - 1))
   }
 
   const startJourney = (id, i) => {
@@ -1743,12 +1659,12 @@
     st.journey = JOURNEYS.find(j => j.id === id)
     st.side = 'journeys'
     saveView()
-    goStep(i || 0, prevStep)
+    goStep(Math.min(Math.max(i || 0, 0), st.journey.steps.length - 1), prevStep)
   }
 
   const endJourney = () => {
-    forwardHistory.length = 0
     st.journey = null
+    st.paused = false
     go(st.focus)
   }
 
@@ -1877,7 +1793,7 @@
             <ol class="steps">${j.steps
               .map(
                 (s, i) =>
-                  `<li><button class="step" data-step="${i}"${i === activeStop().step ? ' aria-current="step"' : ''}><span class="n">${i + 1}</span><span class="l">${esc(stepLabel(s))}</span></button></li>`,
+                  `<li><button class="step" data-step="${i}"${i === st.step ? ' aria-current="step"' : ''}><span class="n">${i + 1}</span><span class="l">${esc(stepLabel(s))}</span></button></li>`,
               )
               .join('')}</ol>`
   }
@@ -1945,29 +1861,49 @@
 
     // floating controls
     const j = st.journey
+    const wasPaused = !$('stepbar').hidden && !$('resume').hidden
 
     $('stepbar').hidden = !j
     $('hint').hidden = !!j || !!(st.focus && isLeaf(st.focus))
 
     if (j) {
-      const stop = activeStop()
       const caption = $('stepcaption')
-      const label = `Step ${stop.step + 1} of ${j.steps.length} - ${j.title}`
+      const label = `Step ${st.step + 1} of ${j.steps.length} - ${j.title}`
 
-      $('prev').disabled = !forwardHistory.length && stop.step === 0
-      $('next').disabled = nextJourneyStop() < 0
+      $('prev').hidden = st.paused
+      $('next').hidden = st.paused
+      $('resume').hidden = !st.paused
+      $('prev').disabled = st.step === 0
+      $('next').disabled = st.step === j.steps.length - 1
+
+      if (st.paused !== wasPaused) {
+        $('journeystatus').textContent = st.paused ? 'Journey paused.' : 'Journey resumed.'
+      }
 
       if (caption.textContent !== label) {
         caption.textContent = label
       }
 
       $('steptitle').textContent = j.title
-      $('stepnote').textContent = stepLabel(activeStep())
+      $('stepnote').textContent = stepLabel(j.steps[st.step])
     } else {
       $('stepdetails').open = false
+      $('journeystatus').textContent = ''
     }
 
     paintZoom()
+
+    if (j && (had === $('resume') || had === $('prev') || had === $('next')) && (had.hidden || had.disabled)) {
+      const target = st.paused
+        ? $('resume')
+        : !$('next').disabled
+          ? $('next')
+          : !$('prev').disabled
+            ? $('prev')
+            : $('stepdetails').querySelector('summary')
+
+      target.focus()
+    }
 
     if (sel && !had.isConnected) {
       const pane = st.side === 'explore' ? pexplore : pjourneys
@@ -2155,6 +2091,10 @@
       return endJourney()
     }
 
+    if (t.id === 'resume') {
+      return goStep(st.step)
+    }
+
     if (t.id === 'prev') {
       return backStep()
     }
@@ -2210,7 +2150,7 @@
       return fitZoom()
     }
 
-    if (st.journey && (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft')) {
+    if (st.journey && !st.paused && (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft')) {
       ev.preventDefault()
       if (ev.key === 'ArrowRight') {
         forward()
@@ -2311,7 +2251,9 @@
     const prevStep = activeStep()
 
     readHash()
-    show(prev, st.journey ? prevStep : undefined)
+    restoreJourneyHistory()
+    updateLocation()
+    show(prev, activeStep() ? prevStep : undefined)
   })
 
   let rt = 0
@@ -2343,10 +2285,8 @@
 
   readHash()
 
-  if (history.state) {
-    restoreJourneyHistory()
-    history.replaceState(journeyHistoryState(), '')
-  }
+  restoreJourneyHistory()
+  updateLocation()
 
   show(null)
 }

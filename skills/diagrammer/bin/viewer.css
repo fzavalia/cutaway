@@ -921,6 +921,15 @@ main {
 }
 
 /* floating controls */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .stepbar {
   position: absolute;
   left: 50%;
@@ -946,6 +955,13 @@ main {
   flex-shrink: 0;
   width: 40px;
   padding: 0;
+}
+.stepbar .btn[hidden] {
+  display: none;
+}
+.stepbar #resume {
+  width: auto;
+  padding: 0 12px;
 }
 .stepdetails {
   max-width: 15rem;
