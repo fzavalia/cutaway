@@ -1122,7 +1122,7 @@
     if (hot && hot.a && hot.b && hot.a !== hot.b && L.pos.get(hot.a) && L.pos.get(hot.b)) {
       const w = wire(L.pos.get(hot.a), L.pos.get(hot.b), 0)
 
-      hotSvg = `<path class="hot" d="${w.d}" pathLength="1" marker-end="url(#ahh)"></path><circle class="hot" cx="${w.ax}" cy="${w.ay}" r="4"/>`
+      hotSvg = `<path class="hot" d="${w.d}" marker-end="url(#ahh)"></path><circle class="hot" cx="${w.ax}" cy="${w.ay}" r="4"/>`
       const txt = short(step.label || '', 60)
       const size = [Math.min(260, txt.length * 6.7 + 20), txt.length > 34 ? 44 : 26]
       const xy = placeLabel(w, size, rects, taken, true) || [w.lx, w.ly - 16]
@@ -1523,18 +1523,7 @@
     const path = scene.querySelector('.wires path.hot')
 
     if (path) {
-      return [
-        path.animate(
-          {
-            strokeDasharray: ['1', '1'],
-            strokeDashoffset: ['1', '0'],
-          },
-          {
-            duration: 320,
-            easing: 'ease-out',
-          },
-        ),
-      ]
+      return []
     }
 
     const receiverCard = scene.querySelector('.box.ring')
@@ -1580,7 +1569,6 @@
         scene.remove()
       }
 
-      next.querySelector('.wires path.hot')?.style.removeProperty('visibility')
       next.inert = false
     }
 
@@ -1637,12 +1625,7 @@
     if (!old || !animate) {
       old?.remove()
     } else if (journeyMove) {
-      const wire = traverse && next.querySelector('.wires path.hot')
       let direction = 'fade'
-
-      if (wire) {
-        wire.style.visibility = 'hidden'
-      }
 
       if (containsFocus(prevFocus, st.focus)) {
         direction = 'enter'
@@ -1657,10 +1640,6 @@
         }
 
         old.remove()
-
-        if (wire) {
-          wire.style.removeProperty('visibility')
-        }
 
         if (traverse) {
           await play(traverseAnimations(next))
