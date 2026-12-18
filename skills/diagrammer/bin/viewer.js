@@ -9,6 +9,8 @@
     chev: '<path d="m9 18 6-6-6-6"/>',
     minus: '<path d="M5 12h14"/>',
     plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+    moon: '<path d="M20.98 13.35A9 9 0 0 1 10.65 3.02 9 9 0 1 0 20.98 13.35Z"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/>',
     fit: '<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>',
     next: '<path d="M6 4l12 8-12 8z"/>',
     prev: '<path d="M18 4 6 12l12 8z"/>',
@@ -1812,9 +1814,35 @@
 
   // ── chrome: header, breadcrumbs, sidebar, floating controls ──
   const $ = id => document.getElementById(id)
+  const modeButton = $('modebtn')
+  const root = document.documentElement
+  const systemDark = matchMedia('(prefers-color-scheme: dark)')
   const crumbs = $('crumbs'),
     pexplore = $('pexplore'),
     pjourneys = $('pjourneys')
+
+  const isDark = () => (root.dataset.mode ? root.dataset.mode === 'dark' : systemDark.matches)
+
+  const paintMode = () => {
+    const dark = isDark()
+
+    modeButton.setAttribute('aria-pressed', String(dark))
+    modeButton.innerHTML = ic(dark ? 'sun' : 'moon')
+  }
+
+  modeButton.addEventListener('click', () => {
+    const mode = isDark() ? 'light' : 'dark'
+
+    root.dataset.mode = mode
+    paintMode()
+
+    try {
+      localStorage.setItem('diagrammer:mode', mode)
+    } catch {}
+  })
+  systemDark.addEventListener('change', paintMode)
+  paintMode()
+  modeButton.hidden = false
 
   $('title').textContent = D.title || 'Architecture'
   document.title = D.title || document.title

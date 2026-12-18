@@ -1,43 +1,43 @@
 :root {
-  color-scheme: light;
-  --surface: #fff;
-  --recess: #f7f6f9;
-  --panel: #fff;
-  --panel2: #f4f2f7;
-  --panel3: #ece8f3;
-  --ink: #202126;
-  --mute: #555461;
-  --faint: #625e6d;
-  --line: #e6e1eb;
-  --line2: #d5cedf;
-  --dots: #d4ccdf;
-  --wire: #83798f;
-  --accent: #26232c;
-  --accent-hi: #42404a;
-  --accent-ink: #fff;
-  --accent-soft: #ebe5f6;
-  --selected-muted: #e9e4f2;
-  --selected-line: #a196b3;
-  --focus: #584288;
-  --k-system: #426646;
-  --k-system-bg: #e9f5e5;
-  --k-component: #28655e;
-  --k-component-bg: #e7f4ef;
-  --k-leaf: #8a4a4c;
-  --k-leaf-bg: #f9edeb;
-  --k-store: #594284;
-  --k-store-bg: #f0eaf9;
-  --k-actor: #80541f;
-  --k-actor-bg: #fbf1e1;
-  --k-external: #525968;
-  --k-external-bg: #eff1f5;
+  color-scheme: light dark;
+  --surface: light-dark(#fff, #17151e);
+  --recess: light-dark(#f7f6f9, #1d1a25);
+  --panel: light-dark(#fff, #221e2b);
+  --panel2: light-dark(#f4f2f7, #292435);
+  --panel3: light-dark(#ece8f3, #342d42);
+  --ink: light-dark(#202126, #eeeaf5);
+  --mute: light-dark(#555461, #c2bbce);
+  --faint: light-dark(#625e6d, #aaa1b8);
+  --line: light-dark(#e6e1eb, #3b3448);
+  --line2: light-dark(#d5cedf, #50465e);
+  --dots: light-dark(#d4ccdf, #342d43);
+  --wire: light-dark(#83798f, #9789a6);
+  --accent: light-dark(#26232c, #d8cde7);
+  --accent-hi: light-dark(#42404a, #e5dbf0);
+  --accent-ink: light-dark(#fff, #231c2c);
+  --accent-soft: light-dark(#ebe5f6, #352b46);
+  --selected-muted: light-dark(#e9e4f2, #342b43);
+  --selected-line: light-dark(#a196b3, #a089bb);
+  --focus: light-dark(#584288, #cbb1f4);
+  --k-system: light-dark(#426646, #a3cba2);
+  --k-system-bg: light-dark(#e9f5e5, #253629);
+  --k-component: light-dark(#28655e, #95c9bd);
+  --k-component-bg: light-dark(#e7f4ef, #203531);
+  --k-leaf: light-dark(#8a4a4c, #dfa7a8);
+  --k-leaf-bg: light-dark(#f9edeb, #3c292e);
+  --k-store: light-dark(#594284, #c5b0e8);
+  --k-store-bg: light-dark(#f0eaf9, #332745);
+  --k-actor: light-dark(#80541f, #dbb788);
+  --k-actor-bg: light-dark(#fbf1e1, #3a2c20);
+  --k-external: light-dark(#525968, #b1bacb);
+  --k-external-bg: light-dark(#eff1f5, #2a2e3b);
   --r: 12px;
   --pill: 999px;
-  --sh: 0 2px 6px #30233f10;
-  --frame: #b5a9c4;
-  --frame-bg: #ece5f550;
-  --canvas: #f8f6fb;
-  --backdrop: #27213166;
+  --sh: 0 2px 6px light-dark(#30233f10, transparent);
+  --frame: light-dark(#b5a9c4, #827292);
+  --frame-bg: light-dark(#ece5f550, #3c305445);
+  --canvas: light-dark(#f8f6fb, #100e16);
+  --backdrop: light-dark(#27213166, #0b0810b8);
   --code-bg: #24212b;
   --code-panel: #322d3a;
   --code-line: #4d4556;
@@ -45,5 +45,21 @@
   --code-ink: #f3edf9;
   --font-body: 'DM Sans', system-ui, sans-serif;
   --font-mono: ui-monospace, monospace;
+  --body-weight: 400;
   --gutter: 32px;
+}
+
+:root[data-mode='light'] {
+  color-scheme: light;
+}
+
+:root[data-mode='dark'] {
+  color-scheme: dark;
+  --body-weight: 350;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mode]) {
+    --body-weight: 350;
+  }
 }

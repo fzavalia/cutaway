@@ -6,13 +6,22 @@
     <title>Zoomable architecture viewer</title>
     <meta name="page-type" content="software" />
     <meta name="site-kind" content="software" />
-    <meta name="theme-color" content="#ffffff" />
+    <meta name="color-scheme" content="light dark" />
     <meta
       name="description"
       content="Explore an architecture from system overview to pseudocode. Open nodes, inspect relationships, or follow a guided journey through the design."
     />
+    <script>
+      try {
+        const mode = localStorage.getItem('diagrammer:mode')
+
+        if (mode === 'light' || mode === 'dark') {
+          document.documentElement.dataset.mode = mode
+        }
+      } catch {}
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400..800&display=swap" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@350..800&display=swap" />
     <link rel="stylesheet" href="tokens.css" />
     <link rel="stylesheet" href="viewer.css" />
   </head>
@@ -20,9 +29,12 @@
     <header class="top">
       <div class="brand"><span class="logo" data-ic="layers"></span><span id="title">Architecture</span></div>
       <nav class="crumbs" id="crumbs" aria-label="Zoom level"></nav>
-      <button class="btn" id="findbtn" aria-label="Search the design" aria-keyshortcuts="/">
-        <i data-ic="search"></i><span>Search</span><kbd>/</kbd>
-      </button>
+      <div class="top-actions">
+        <button class="btn" id="findbtn" aria-label="Search the design" aria-keyshortcuts="/">
+          <i data-ic="search"></i><span>Search</span><kbd>/</kbd>
+        </button>
+        <button class="iconbtn" id="modebtn" type="button" aria-label="Dark mode" title="Dark mode" hidden></button>
+      </div>
     </header>
     <dialog class="find" id="find" aria-label="Jump to a node">
       <div class="findq">
