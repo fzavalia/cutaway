@@ -22,6 +22,12 @@ const DESIGN_README = `# Design preview
 
 This design was generated with Diagrammer.
 
+If the Diagrammer skill is not available, install it from your project root with Node.js 22.20.0 or later.
+
+\`\`\`sh
+npx skills add fzavalia/diagrammer
+\`\`\`
+
 To show the live preview, load the Diagrammer skill and run this command from the folder containing this README. Replace \`<skill-dir>\` with the absolute path to the installed skill directory.
 
 \`\`\`sh

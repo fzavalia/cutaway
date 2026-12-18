@@ -519,6 +519,7 @@ test('bundled CLI works from a copy with no node_modules', () => {
   const readme = readFileSync(join(work, 'docs/design/README.md'), 'utf8')
 
   assert.match(readme, /generated with Diagrammer/)
+  assert.match(readme, /npx skills add fzavalia\/diagrammer/)
   assert.match(readme, /design\.mjs" serve \./)
   assert.match(html, /<style>\s*:root\s*\{/)
   assert.match(html, /<script>\s*\{\s*const D = \{[^\n]*"title":"Todo app"/)
